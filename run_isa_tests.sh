@@ -41,8 +41,9 @@ do
         test_name=${test##*/}
         ln -s -- "$PWD/$test" "$run_dir/$test_name" || exit 1
         tmp_file="$run_dir/simulator.log"
+        error_file="$run_dir/simulator.err"
         run_status=0
-        (cd -- "$run_dir" && timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> /dev/null ||
+        (cd -- "$run_dir" && timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> "$error_file" ||
             run_status=$?
         if [ "$run_status" -eq 0 ] && grep -q "^Execution succeeded$" "$tmp_file"; then
             echo "✅ test $test succeeded"
@@ -50,6 +51,9 @@ do
             echo "❌ test $test failed"
             if [ "$run_status" -eq 124 ]; then
                 echo "   timed out after $test_timeout"
+            fi
+            if [ -s "$error_file" ]; then
+                tail -n 10 -- "$error_file" >&2
             fi
             failed_tests+=("$test")
         fi

@@ -62,8 +62,7 @@ module dcache
 
     typedef enum logic [1:0] {
         IDLE,
-        MISS,
-        LOAD_LINE
+        MISS
     } state_t;
 
     state_t state, next_state;
@@ -81,11 +80,8 @@ module dcache
             end
             MISS: begin
                 if (mem_rsp_valid_i) begin
-                    next_state = LOAD_LINE;
+                    next_state = IDLE;
                 end
-            end
-            LOAD_LINE: begin
-                next_state = IDLE;
             end
             default: begin
                 next_state = IDLE;
@@ -94,8 +90,11 @@ module dcache
     end
 
     logic [127:0] line;
-    logic [TAG_BITS-1:0] tag;
-    logic valid;
+    logic [INDEX_BITS-1:0] rsp_index;
+    logic [TAG_BITS-1:0] rsp_tag;
+
+    assign rsp_index = mem_rsp_addr_i[OFFSET_BITS + INDEX_BITS - 1 : OFFSET_BITS];
+    assign rsp_tag = mem_rsp_addr_i[31 : OFFSET_BITS + INDEX_BITS];
 
     always_comb begin
         data_rd_o = '0;
@@ -105,8 +104,6 @@ module dcache
         mem_addr_o = '0;
 
         line = cache_mem[index].data;
-        tag = cache_mem[index].tag;
-        valid = cache_mem[index].valid;
         case (state)
             IDLE: begin
                 // READ & HIT
@@ -134,11 +131,6 @@ module dcache
                     mem_we_o = 1'b0;
                 end
             end
-            LOAD_LINE: begin
-                line = mem_data_line_i;
-                tag = tag_in;
-                valid = 1'b1;
-            end
             default: begin
                 data_rd_o = '0;
                 mem_data_wr_o = '0;
@@ -163,9 +155,13 @@ module dcache
 
         end else begin
             state <= next_state;
-            cache_mem[index].data <= line;
-            cache_mem[index].tag <= tag;
-            cache_mem[index].valid <= valid;
+            if (state == MISS && mem_rsp_valid_i) begin
+                cache_mem[rsp_index].data <= mem_data_line_i;
+                cache_mem[rsp_index].tag <= rsp_tag;
+                cache_mem[rsp_index].valid <= 1'b1;
+            end else if (state == IDLE && valid_i && hit && we_i) begin
+                cache_mem[index].data <= line;
+            end
         end
 
     end

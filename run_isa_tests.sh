@@ -2,7 +2,7 @@
 
 CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1
 
-unsupported=( "fence_i" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
+unsupported=( "fence_i" "ma_data" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
 test_files=()
 for suite in rv32ui rv32um; do
     before=${#test_files[@]}

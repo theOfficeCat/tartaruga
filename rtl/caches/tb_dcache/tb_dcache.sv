@@ -7,6 +7,7 @@ module tb_dcache;
     bus32_t addr_i;
 
     bus32_t data_wr_i;
+    byte_mask_t byte_mask_i = '1;
     logic we_i;
     logic valid_i;
     bus32_t data_rd_o;
@@ -26,6 +27,7 @@ module tb_dcache;
         .rstn_i(rstn_i),
         .addr_i(addr_i),
         .data_wr_i(data_wr_i),
+        .byte_mask_i(byte_mask_i),
         .we_i(we_i),
         .valid_i(valid_i),
         .data_rd_o(data_rd_o),
@@ -155,6 +157,11 @@ module tb_dcache;
         we_i = 1;
         addr_i = 32'h00004008;
         data_wr_i = 32'h01234567;
+        byte_mask_i = 4'b0101;
+        #1;
+        if (!mem_req_valid_o || !mem_we_o ||
+            mem_data_wr_o != 128'hFEDCBA9876233267FEDCBA9889ABCDEF)
+            $fatal(1, "masked write did not preserve the other bytes in the line");
         @(negedge clk_i);
         @(negedge clk_i);
         @(negedge clk_i);

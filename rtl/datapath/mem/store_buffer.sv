@@ -5,9 +5,10 @@ module store_buffer
     input  logic                        rstn_i,
 
     input  bus32_t                      data_i,
+    input  byte_mask_t                  byte_mask_i,
     input  bus32_t                      addr_i,
     input  logic                        load_i,
-    output logic                        bypass_o,
+    output byte_mask_t                  byte_mask_rd_o,
     output bus32_t                      data_rd_o,
 
     input  logic                        req_valid_i,
@@ -17,6 +18,7 @@ module store_buffer
     input  logic                        rsp_ready_i,
     output bus32_t                      addr_o,
     output bus32_t                      data_wr_o,
+    output byte_mask_t                  byte_mask_wr_o,
 
     output store_buffer_idx_t           store_buffer_idx_o,
 
@@ -29,6 +31,7 @@ module store_buffer
     typedef struct packed {
         bus32_t       data;
         bus32_t       addr;
+        byte_mask_t   byte_mask;
         logic         valid;
         logic         committed;
         logic         discarded;
@@ -66,12 +69,14 @@ module store_buffer
         end
         head_ptr_d = head_ptr_q;
         tail_ptr_d = tail_ptr_q;
+        byte_mask_wr_o = '0;
 
         // Handle new store buffer entry
         if (req_valid_i && req_ready_o) begin
             store_buffer_d[tail_ptr_q] = '{
                 data       : data_i,
                 addr       : addr_i,
+                byte_mask  : byte_mask_i,
                 valid      : 1'b1,
                 committed  : 1'b0,
                 discarded  : 1'b0
@@ -84,6 +89,7 @@ module store_buffer
             rsp_valid_o = 1'b1;
             addr_o = store_buffer_q[head_ptr_q].addr;
             data_wr_o = store_buffer_q[head_ptr_q].data;
+            byte_mask_wr_o = store_buffer_q[head_ptr_q].byte_mask;
             // Mark entry as invalid when the dcache accepts it
             if (rsp_ready_i) begin
                 store_buffer_d[head_ptr_q].valid = 1'b0;
@@ -122,16 +128,17 @@ module store_buffer
     always_comb begin
         // Default read data
         data_rd_o = '0;
-        bypass_o = 1'b0;
-        // Search newest to oldest, including the tail slot when the buffer is full.
+        byte_mask_rd_o = '0;
+        // Search newest to oldest, taking each byte from its newest matching store.
         for (int offset = 1; offset <= STORE_BUFFER_SIZE; offset++) begin
             store_buffer_idx_t i;
+            byte_mask_t new_bytes;
             i = store_buffer_idx_t'((int'(tail_ptr_q) + STORE_BUFFER_SIZE - offset) % STORE_BUFFER_SIZE);
+            new_bytes = store_buffer_q[i].byte_mask & ~byte_mask_rd_o;
             if (load_i && store_buffer_q[i].valid && !store_buffer_q[i].discarded &&
                 (store_buffer_q[i].addr == addr_i)) begin
-                data_rd_o = store_buffer_q[i].data;
-                bypass_o = 1'b1;
-                break;
+                data_rd_o = merge_bytes(data_rd_o, store_buffer_q[i].data, new_bytes);
+                byte_mask_rd_o |= new_bytes;
             end
         end
     end

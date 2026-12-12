@@ -181,6 +181,15 @@ package tartaruga_pkg;
         MEM_BYTE
     } mem_size_t;
 
+    typedef logic [3:0] byte_mask_t;
+
+    function automatic bus32_t merge_bytes(bus32_t base, bus32_t update, byte_mask_t mask);
+        for (int lane = 0; lane < 4; lane++) begin
+            if (mask[lane]) base[8*lane +: 8] = update[8*lane +: 8];
+        end
+        return base;
+    endfunction
+
     typedef struct packed {
         bus32_t pc;
         instruction_t instr;

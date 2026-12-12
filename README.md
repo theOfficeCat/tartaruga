@@ -32,6 +32,7 @@ Subset muy subsetero de RV32I
 ### Flow control
 
 - JAL
+- JALR
 - BEQ
 - BNE
 - BLT

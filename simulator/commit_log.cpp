@@ -15,8 +15,8 @@ extern "C" bool init_commit(const std::string &path) {
 extern "C" void print_commit(int pc, int instr, int result) {
     commit_file << std::hex << std::setfill('0')
               << "PC: 0x" << std::setw(8) << pc
-              << " : 0x" << std::setw(8) << instr << std::endl
-              << "\tresult: 0x" << std::setw(8) << result << std::endl;
+              << " : 0x" << std::setw(8) << instr << '\n'
+              << "\tresult: 0x" << std::setw(8) << result << '\n';
 }
 
 extern "C" bool close_commit() {

@@ -105,11 +105,10 @@ extern "C" void print_kanata(
 
     svLogic flush
 ) {
-    kanata_file << "C\t1" << std::endl;
+    kanata_file << "C\t1\n";
 
-    kanata_dbg_file << "----------------------------------------" << std::endl;
-
-    kanata_dbg_file << "Cycle Update:" << std::endl;
+    kanata_dbg_file << "----------------------------------------\n"
+                    << "Cycle Update:\n";
 
     const auto prev_curr_fetch = current_stage(id_fetch);
     const auto prev_curr_decode = current_stage(id_decode);
@@ -118,20 +117,17 @@ extern "C" void print_kanata(
     const auto prev_curr_writeback = current_stage(id_writeback);
     const auto prev_curr_commit = current_stage(id_commit);
 
-    kanata_dbg_file << "  Fetch ID: " << id_fetch << " Prev Stage: " << stage_to_str[prev_curr_fetch] << " Valid: " << (valid_fetch == sv_1) << std::endl;
-    kanata_dbg_file << "  Decode ID: " << id_decode << " Prev Stage: " << stage_to_str[prev_curr_decode] << " Valid: " << (valid_decode == sv_1) << std::endl;
+    kanata_dbg_file << "  Fetch ID: " << id_fetch << " Prev Stage: " << stage_to_str[prev_curr_fetch] << " Valid: " << (valid_fetch == sv_1) << '\n';
+    kanata_dbg_file << "  Decode ID: " << id_decode << " Prev Stage: " << stage_to_str[prev_curr_decode] << " Valid: " << (valid_decode == sv_1) << '\n';
     kanata_dbg_file << "  \t PC: " << std::hex << std::setfill('0')
                    << "0x" << std::setw(8) << pc_decode
                    << " Instr: "
-                   << "0x" << std::setw(8) << instr_decode << std::dec << std::endl;
-    kanata_dbg_file << "  Execute ID: " << id_execute << " Prev Stage: " << stage_to_str[prev_curr_execute] << " Valid: " << (valid_execute == sv_1) << std::endl;
-    kanata_dbg_file << "  Memory ID: " << id_memory << " Prev Stage: " << stage_to_str[prev_curr_memory] << " Valid: " << (valid_memory == sv_1) << std::endl;
-    kanata_dbg_file << "  Writeback ID: " << id_writeback << " Prev Stage: " << stage_to_str[prev_curr_writeback] << " Valid: " << (valid_writeback == sv_1) << std::endl;
-    kanata_dbg_file << "  Commit ID: " << id_commit << " Prev Stage: " << stage_to_str[prev_curr_commit] << " Valid: " << (valid_commit == sv_1) << std::endl;
-
-    kanata_dbg_file << std::endl;
-
-    kanata_dbg_file << "  Flush: " << (flush == sv_1) << std::endl;
+                   << "0x" << std::setw(8) << instr_decode << std::dec << '\n';
+    kanata_dbg_file << "  Execute ID: " << id_execute << " Prev Stage: " << stage_to_str[prev_curr_execute] << " Valid: " << (valid_execute == sv_1) << '\n';
+    kanata_dbg_file << "  Memory ID: " << id_memory << " Prev Stage: " << stage_to_str[prev_curr_memory] << " Valid: " << (valid_memory == sv_1) << '\n';
+    kanata_dbg_file << "  Writeback ID: " << id_writeback << " Prev Stage: " << stage_to_str[prev_curr_writeback] << " Valid: " << (valid_writeback == sv_1) << '\n';
+    kanata_dbg_file << "  Commit ID: " << id_commit << " Prev Stage: " << stage_to_str[prev_curr_commit] << " Valid: " << (valid_commit == sv_1) << "\n\n";
+    kanata_dbg_file << "  Flush: " << (flush == sv_1) << '\n';
 
     if (valid_commit == sv_1 && prev_curr_commit != NONE) {
         end_instruction(id_commit, prev_curr_commit, false);

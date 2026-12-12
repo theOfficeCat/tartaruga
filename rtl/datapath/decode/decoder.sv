@@ -6,10 +6,16 @@ module decoder
     input instruction_t instr_i,
     input rob_idx_t rob_idx_i,
     input int id_decode_i,
+
+    input logic csr_illegal_i,
+
+    input logic xcpt_i,
+    input xcpt_code_t xcpt_code_i,
     output instr_data_t instr_decoded_o
 );
 
     //assign instr_decoded_o = '0;
+    logic illegal_instr;
 
     always_comb begin
         instr_decoded_o.pc = pc_i;
@@ -23,6 +29,21 @@ module decoder
         instr_decoded_o.is_mul = 1'b0;
         instr_decoded_o.rob_idx = rob_idx_i;
         instr_decoded_o.kanata_id = id_decode_i;
+        instr_decoded_o.xcpt = xcpt_i;
+        instr_decoded_o.xcpt_code = xcpt_code_i;
+        instr_decoded_o.mtval = pc_i;
+        instr_decoded_o.is_csr = 1'b0;
+        instr_decoded_o.mret = 1'b0;
+
+        instr_decoded_o.write_enable = 1'b0;
+        instr_decoded_o.rs1_or_pc = RS1;
+        instr_decoded_o.rs2_or_imm = RS2;
+        instr_decoded_o.alu_op = ADD;
+        instr_decoded_o.wb_origin = ALU;
+        instr_decoded_o.store_to_mem = 1'b0;
+        instr_decoded_o.jump_kind = BNONE;
+
+        illegal_instr = 1'b0;
 
         casez ({instr_i.rtype.opcode, instr_i.rtype.func3})
             {OP_ALU_I, 3'b???}: begin
@@ -58,18 +79,7 @@ module decoder
                                 instr_decoded_o.alu_op = SLL;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -82,34 +92,12 @@ module decoder
                                 instr_decoded_o.alu_op = SRA;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
                     default: begin
-                        // illegal instruction treated as NOP being a x0 + x0
-                        // without write
-
-                        instr_decoded_o.write_enable = 1'b0;
-                        instr_decoded_o.rs1_or_pc = RS1;
-                        instr_decoded_o.rs2_or_imm = RS2;
-                        instr_decoded_o.addr_rs1 = '0;
-                        instr_decoded_o.addr_rs2 = '0;
-                        instr_decoded_o.addr_rd = '0;
-                        instr_decoded_o.alu_op = ADD;
-                        instr_decoded_o.wb_origin = ALU;
-                        instr_decoded_o.store_to_mem = 1'b0;
+                        illegal_instr = 1'b1;
                     end
                 endcase
             end
@@ -137,18 +125,7 @@ module decoder
                                 instr_decoded_o.exe_stages = EXE_STAGES_MULT;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -158,18 +135,7 @@ module decoder
                                 instr_decoded_o.alu_op = SLL;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -179,18 +145,7 @@ module decoder
                                 instr_decoded_o.alu_op = SLT;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -200,18 +155,7 @@ module decoder
                                 instr_decoded_o.alu_op = SLTU;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -221,18 +165,7 @@ module decoder
                                 instr_decoded_o.alu_op = XOR;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -245,18 +178,7 @@ module decoder
                                 instr_decoded_o.alu_op = SRA;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -266,18 +188,7 @@ module decoder
                                 instr_decoded_o.alu_op = OR;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
@@ -287,34 +198,13 @@ module decoder
                                 instr_decoded_o.alu_op = AND;
                             end
                             default: begin
-                                // illegal instruction treated as NOP being a x0 + x0
-                                // without write
-
-                                instr_decoded_o.write_enable = 1'b0;
-                                instr_decoded_o.rs1_or_pc = RS1;
-                                instr_decoded_o.rs2_or_imm = RS2;
-                                instr_decoded_o.addr_rs1 = '0;
-                                instr_decoded_o.addr_rs2 = '0;
-                                instr_decoded_o.addr_rd = '0;
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.wb_origin = ALU;
-                                instr_decoded_o.store_to_mem = 1'b0;
+                                illegal_instr = 1'b1;
                             end
                         endcase
                     end
 
                     default: begin
-                        // illegal instruction treated as NOP being a x0 + x0
-                        // without write
-
-                        instr_decoded_o.write_enable = 1'b0;
-                        instr_decoded_o.rs1_or_pc = RS1;
-                        instr_decoded_o.rs2_or_imm = RS2;
-                        instr_decoded_o.addr_rs1 = '0;
-                        instr_decoded_o.addr_rs2 = '0;
-                        instr_decoded_o.addr_rd = '0;
-                        instr_decoded_o.alu_op = ADD;
-                        instr_decoded_o.store_to_mem = 1'b0;
+                        illegal_instr = 1'b1;
                     end
                 endcase
             end
@@ -388,10 +278,7 @@ module decoder
                         instr_decoded_o.jump_kind = BGEU;
                     end
                     default: begin
-                        instr_decoded_o.jump_kind = BNONE;
-                        // As there is not write permission on the register
-                        // file nor memory by forcing to not take the branch
-                        // we can also have a NOP behavior
+                        illegal_instr = 1'b1;
                     end
                 endcase
             end
@@ -413,22 +300,65 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = JUMP;
             end
-            default: begin
-                // illegal instruction treated as NOP being a x0 + x0
-                // without write
-
-                instr_decoded_o.write_enable = 1'b0;
-                instr_decoded_o.rs1_or_pc = RS1;
-                instr_decoded_o.rs2_or_imm = RS2;
+            {OP_SYSTEM, F3_CSRRW}, {OP_SYSTEM, F3_CSRRS}, {OP_SYSTEM, F3_CSRRC},
+            {OP_SYSTEM, F3_CSRRWI}, {OP_SYSTEM, F3_CSRRSI}, {OP_SYSTEM, F3_CSRRCI}: begin
+                instr_decoded_o.is_csr = 1'b1;
+                instr_decoded_o.rs2_or_imm = IMM;
+                instr_decoded_o.write_enable = 1'b1;
+                if (instr_i.itype.func3 >= F3_CSRRWI) begin
+                    instr_decoded_o.addr_rs1 = '0;
+                end
+                illegal_instr = csr_illegal_i;
+            end
+            {OP_SYSTEM, 3'b000}: begin
                 instr_decoded_o.addr_rs1 = '0;
                 instr_decoded_o.addr_rs2 = '0;
-                instr_decoded_o.addr_rd = '0;
-                instr_decoded_o.alu_op = ADD;
-                instr_decoded_o.wb_origin = ALU;
-                instr_decoded_o.store_to_mem = 1'b0;
-                instr_decoded_o.jump_kind = BNONE;
+                case (instr_i.instruction)
+                    INSTR_ECALL: begin
+                        instr_decoded_o.xcpt = 1'b1;
+                        instr_decoded_o.xcpt_code = XCPT_ECALL_M;
+                        instr_decoded_o.mtval = '0;
+                    end
+                    INSTR_EBREAK: begin
+                        instr_decoded_o.xcpt = 1'b1;
+                        instr_decoded_o.xcpt_code = XCPT_BREAKPOINT;
+                    end
+                    INSTR_MRET: begin
+                        instr_decoded_o.is_csr = 1'b1;
+                        instr_decoded_o.mret = 1'b1;
+                        instr_decoded_o.jump_kind = JUMP;
+                    end
+                    INSTR_WFI: ; // Legal to resume immediately.
+                    default: illegal_instr = 1'b1;
+                endcase
+            end
+            default: begin
+                illegal_instr = 1'b1;
             end
         endcase
+
+        if (illegal_instr) begin
+            instr_decoded_o.xcpt = 1'b1;
+            instr_decoded_o.xcpt_code = XCPT_ILLEGAL_INSTR;
+            instr_decoded_o.mtval = instr_i.instruction;
+        end
+        if (xcpt_i) begin
+            instr_decoded_o.xcpt = 1'b1;
+            instr_decoded_o.xcpt_code = xcpt_code_i;
+            instr_decoded_o.mtval = pc_i;
+        end
+        if (instr_decoded_o.xcpt) begin
+            instr_decoded_o.addr_rs1 = '0;
+            instr_decoded_o.addr_rs2 = '0;
+            instr_decoded_o.write_enable = 1'b0;
+            instr_decoded_o.store_to_mem = 1'b0;
+            instr_decoded_o.wb_origin = ALU;
+            instr_decoded_o.is_csr = 1'b0;
+            instr_decoded_o.mret = 1'b0;
+            instr_decoded_o.is_mul = 1'b0;
+            instr_decoded_o.exe_stages = 3'b1;
+            instr_decoded_o.jump_kind = BNONE;
+        end
 
         // hardwire source registers to x0 if there is no reading from there
         // to avoid problems with hazard detection

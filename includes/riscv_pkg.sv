@@ -10,11 +10,26 @@ package riscv_pkg;
         OP_LUI     = 7'b0110111,
         OP_BRANCH  = 7'b1100011,
         OP_JAL     = 7'b1101111,
-        OP_JALR    = 7'b1100111
+        OP_JALR    = 7'b1100111,
+        OP_SYSTEM  = 7'b1110011
     } opcode_t;
 
     localparam logic [2:0] F3_WORD = 3'b010;
     localparam logic [2:0] F3_JALR = 3'b000;
+
+    typedef enum logic [2:0] {
+        F3_CSRRW  = 3'b001,
+        F3_CSRRS  = 3'b010,
+        F3_CSRRC  = 3'b011,
+        F3_CSRRWI = 3'b101,
+        F3_CSRRSI = 3'b110,
+        F3_CSRRCI = 3'b111
+    } f3_csr_t;
+
+    localparam logic [31:0] INSTR_ECALL  = 32'h00000073;
+    localparam logic [31:0] INSTR_EBREAK = 32'h00100073;
+    localparam logic [31:0] INSTR_MRET   = 32'h30200073;
+    localparam logic [31:0] INSTR_WFI    = 32'h10500073;
 
     typedef enum logic [2:0] {
         F3_ADD_SUB = 3'b000,

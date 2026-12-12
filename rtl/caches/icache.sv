@@ -5,6 +5,7 @@ module icache
     input  logic clk_i,
     input  logic rstn_i,
     input  bus32_t pc_i,
+    input  logic fetch_valid_i,
 
     output bus32_t mem_pc_o,
     output logic req_valid_o,
@@ -72,7 +73,7 @@ module icache
     logic held_req;
     bus32_t held_addr;
 
-    assign req_valid_o = !pending_req && (held_req || !hit);
+    assign req_valid_o = !pending_req && (held_req || (fetch_valid_i && !hit));
     assign mem_pc_o = held_req ? held_addr : line_aligned_addr;
     assign rsp_ready_o = 1'b1; // always ready to accept response
 

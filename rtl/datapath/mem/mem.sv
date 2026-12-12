@@ -28,11 +28,15 @@ module mem
     logic dmem_rsp_ready;
     bus32_t dmem_rsp_addr;
 
-    logic is_load;
-    assign is_load = (exe_to_mem_i.instr.wb_origin == MEM) && exe_to_mem_i.valid;
-
-    logic is_store;
-    assign is_store = exe_to_mem_i.instr.store_to_mem && exe_to_mem_i.valid;
+    logic is_load, is_store, load_instr, store_instr, data_misaligned, data_unmapped;
+    assign load_instr = exe_to_mem_i.instr.wb_origin == MEM;
+    assign store_instr = exe_to_mem_i.instr.store_to_mem;
+    assign data_misaligned = exe_to_mem_i.result[1:0] != 2'b00;
+    assign data_unmapped = exe_to_mem_i.result >= RAM_LIMIT &&
+                           !(store_instr && (exe_to_mem_i.result == EXIT_ADDR ||
+                                             exe_to_mem_i.result == OUTPUT_ADDR));
+    assign is_load = load_instr && exe_to_mem_i.valid && !mem_to_wb_o.instr.xcpt;
+    assign is_store = store_instr && exe_to_mem_i.valid && !mem_to_wb_o.instr.xcpt;
 
     bus32_t dcache_addr;
     //assign dcache_addr = exe_to_mem_i.result;
@@ -44,8 +48,6 @@ module mem
     logic sb_rsp_valid;
     logic sb_rsp_ready;
     logic mmio_store;
-    localparam bus32_t EXIT_ADDR = 32'h40000000;
-    localparam bus32_t OUTPUT_ADDR = 32'h40000004;
 
     bus32_t sb_out_addr;
     assign mmio_store = sb_rsp_valid && (sb_out_addr == EXIT_ADDR || sb_out_addr == OUTPUT_ADDR);
@@ -142,22 +144,36 @@ module mem
         end
     end
 
-    assign mem_to_wb_o.instr = exe_to_mem_i.instr;
+    always_comb begin
+        mem_to_wb_o.instr = exe_to_mem_i.instr;
+        if (!exe_to_mem_i.instr.xcpt && (load_instr || store_instr)) begin
+            if (data_misaligned) begin
+                mem_to_wb_o.instr.xcpt = 1'b1;
+                mem_to_wb_o.instr.xcpt_code = load_instr ? XCPT_LOAD_ADDR_MISALIGNED :
+                                                          XCPT_STORE_ADDR_MISALIGNED;
+            end else if (data_unmapped) begin
+                mem_to_wb_o.instr.xcpt = 1'b1;
+                mem_to_wb_o.instr.xcpt_code = load_instr ? XCPT_LOAD_ACCESS_FAULT :
+                                                          XCPT_STORE_ACCESS_FAULT;
+            end
+            mem_to_wb_o.instr.mtval = exe_to_mem_i.result;
+        end
+    end
 
     logic valid_no_mem;
     logic valid_store;
     logic valid_load;
 
-    assign valid_no_mem = exe_to_mem_i.valid && (exe_to_mem_i.instr.wb_origin != MEM) && exe_to_mem_i.instr.store_to_mem == 1'b0;
-    assign valid_store  = exe_to_mem_i.valid && (exe_to_mem_i.instr.store_to_mem == 1'b1) && sb_ready;
+    assign valid_no_mem = exe_to_mem_i.valid && !is_load && !is_store;
+    assign valid_store  = is_store && sb_ready;
 
     //assign valid_load   = exe_to_mem_i.valid && (exe_to_mem_i.instr.wb_origin == MEM) && dcache_ready;
 
     logic valid_load_bypass;
-    assign valid_load_bypass = exe_to_mem_i.valid && (exe_to_mem_i.instr.wb_origin == MEM) && bypass_from_sb;
+    assign valid_load_bypass = is_load && bypass_from_sb;
 
     logic valid_load_dcache;
-    assign valid_load_dcache = exe_to_mem_i.valid && (exe_to_mem_i.instr.wb_origin == MEM) && dcache_ready && !bypass_from_sb && !is_collision;
+    assign valid_load_dcache = is_load && dcache_ready && !bypass_from_sb && !is_collision;
 
     assign valid_load = valid_load_bypass || valid_load_dcache;
 

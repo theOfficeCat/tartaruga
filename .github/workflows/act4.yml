@@ -1,0 +1,72 @@
+name: ACT4
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: act4-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  act4:
+    name: Build and run ACT4
+    runs-on: ubuntu-latest
+    container:
+      # Use the same Verilator 5.040 toolchain as the legacy CI job.
+      image: ghcr.io/theofficecat/docker-tartaruga@sha256:8b49346de6e63531fab042e726faf7224e2011ea63d6df33c2c88d4605b6d5de
+      options: --user root
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Tartaruga and the pinned ACT4 submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.13"
+          enable-cache: false
+
+      - name: Install Sail and ACT4-compatible RISC-V GCC
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir sail riscv-gcc
+          curl --fail --location --retry 3 --output sail.tar.gz \
+            https://github.com/riscv/sail-riscv/releases/download/0.17.1/sail-riscv-Linux-x86_64.tar.gz
+          curl --fail --location --retry 3 --output riscv-gcc.tar.xz \
+            https://github.com/riscv-collab/riscv-gnu-toolchain/releases/download/2026.10.29/riscv64-elf-ubuntu-24.04-gcc.tar.xz
+          sha256sum --check <<'EOF'
+          840cc6e51834ad9ef2906bb96f948aee6d5e18ddbe6d40fc30310c58b9d8893d  sail.tar.gz
+          87a15d482cc8812d2b6bb9cfce0d295706fb06a1f299a72d6922b16e04340318  riscv-gcc.tar.xz
+          EOF
+          tar -xf sail.tar.gz -C sail --strip-components=1
+          tar -xf riscv-gcc.tar.xz -C riscv-gcc --strip-components=1
+          echo "$RUNNER_TEMP/sail/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/riscv-gcc/bin" >> "$GITHUB_PATH"
+
+      - name: Build Tartaruga
+        run: |
+          verilator --version
+          make all
+
+      - name: Generate and compile ACT4 tests
+        working-directory: riscv-arch-test
+        run: |
+          uv run --locked testgen testplans -o tests --jobs "$(nproc)" --extensions I,Zmmul,Zicsr
+          uv run --locked act config/cores/tartaruga/test_config.yaml \
+            -e I,Zmmul,Zicsr,Tartaruga -j "$(nproc)"
+
+      - name: Run ACT4 on Tartaruga
+        working-directory: riscv-arch-test
+        run: |
+          uv run --locked python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" \
+            work/tartaruga/elfs -j "$(nproc)" --timeout 30

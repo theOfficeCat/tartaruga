@@ -15,6 +15,9 @@ package tartaruga_pkg;
 
     typedef logic [4:0] reg_addr_t;
 
+    localparam bus32_t RAM_LIMIT = 32'h40000000;
+    localparam bus32_t EXIT_ADDR = RAM_LIMIT;
+    localparam bus32_t OUTPUT_ADDR = RAM_LIMIT + 4;
 
     ///////////////////////////////////////////////////////////////////////////////
     // STRUCTURES
@@ -124,6 +127,18 @@ package tartaruga_pkg;
         // Add types of instructions as structs of 32 bits to ease the decode
     } instruction_t;
 
+    typedef enum logic[3:0] {
+        XCPT_INSTR_ADDR_MISALIGNED = 4'd0,
+        XCPT_INSTR_ACCESS_FAULT    = 4'd1,
+        XCPT_ILLEGAL_INSTR         = 4'd2,
+        XCPT_BREAKPOINT            = 4'd3,
+        XCPT_LOAD_ADDR_MISALIGNED  = 4'd4,
+        XCPT_LOAD_ACCESS_FAULT     = 4'd5,
+        XCPT_STORE_ADDR_MISALIGNED = 4'd6,
+        XCPT_STORE_ACCESS_FAULT    = 4'd7,
+        XCPT_ECALL_M               = 4'd11
+    } xcpt_code_t;
+
     localparam ROB_SIZE = 16;
     localparam ROB_IDX_BITS = $clog2(ROB_SIZE);
 
@@ -142,6 +157,9 @@ package tartaruga_pkg;
         reg_addr_t addr_rd;
         logic write_enable;
         logic store_to_mem;
+        logic is_csr;
+        logic we_csr;
+        bus32_t csr_write_data;
         bus32_t result;
         bus32_t new_pc;
         logic branch_taken;
@@ -149,7 +167,13 @@ package tartaruga_pkg;
         store_buffer_idx_t store_buffer_idx;
 
         int kanata_id;
+
+        logic xcpt;
+        xcpt_code_t xcpt_code;
+        bus32_t mtval;
     } rob_entry_t;
+
+    typedef logic[11:0] csr_addr_t;
 
     typedef struct packed {
         bus32_t pc;
@@ -175,6 +199,13 @@ package tartaruga_pkg;
         rob_idx_t rob_idx;
 
         int kanata_id;
+
+        logic xcpt;
+        xcpt_code_t xcpt_code;
+        bus32_t mtval;
+
+        logic is_csr;
+        logic mret;
     } instr_data_t;
 
     typedef struct packed {
@@ -183,6 +214,7 @@ package tartaruga_pkg;
         bus32_t data_rs1;
         bus32_t data_rs2;
         bus32_t immediate;
+        bus32_t system_result;
     } decode_to_exe_t;
 
     typedef struct packed {
@@ -226,12 +258,18 @@ package tartaruga_pkg;
             exe_stages:    3'b1,
             is_mul:        1'b0,
             rob_idx:       '0,
-            kanata_id:     '0
+            kanata_id:     '0,
+            xcpt:          1'b0,
+            xcpt_code:     XCPT_ILLEGAL_INSTR,
+            mtval:         '0,
+            is_csr:        1'b0,
+            mret:          1'b0
         },
         valid:     1'b0,
         data_rs1:  '0,
         data_rs2:  '0,
-        immediate: '0
+        immediate: '0,
+        system_result: '0
     };
 
 

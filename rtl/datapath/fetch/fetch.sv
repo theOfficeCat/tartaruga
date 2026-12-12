@@ -10,7 +10,9 @@ module fetch
     output bus32_t pc_o,
     output instruction_t instr_o,
     output logic valid_o,
-    output int kanata_id_o
+    output int kanata_id_o,
+    output logic xcpt_o,
+    output xcpt_code_t xcpt_code_o
 );
     int kanata_id_counter;
 
@@ -46,11 +48,18 @@ module fetch
     logic       rsp_ready;
 
     bus32_t     rsp_mem_addr;
+    logic       cache_valid;
+
+    assign xcpt_o = pc_o[1:0] != 2'b00 || pc_o >= RAM_LIMIT;
+    assign xcpt_code_o = pc_o[1:0] != 2'b00 ? XCPT_INSTR_ADDR_MISALIGNED :
+                                             XCPT_INSTR_ACCESS_FAULT;
+    assign valid_o = xcpt_o || cache_valid;
 
     icache icache (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .pc_i(pc_o),
+        .fetch_valid_i(!xcpt_o),
 
         .mem_pc_o(mem_pc),
         .req_valid_o(req_valid),
@@ -61,7 +70,7 @@ module fetch
         .rsp_mem_addr_i(rsp_mem_addr),
 
         .instr_o(instr_o),
-        .valid_o(valid_o)
+        .valid_o(cache_valid)
     );
 
     imem_wrapper imem_wrapper (

@@ -16,7 +16,7 @@ module tb_dmem_wrapper;
     logic [127:0] data_line_o;
     int responses = 0;
 
-    dmem_wrapper imem_wrapper (
+    dmem_wrapper dmem_wrapper (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .req_valid_i(req_valid_i),

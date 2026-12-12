@@ -4,6 +4,8 @@ LD=riscv64-unknown-elf-ld
 
 all: matrix_mul.elf
 
+.PHONY: all clean
+
 matrix_mul.o: matrix_mul.c
 	$(CC) -c -march=rv32im -mabi=ilp32 matrix_mul.c -ffreestanding -g -O2
 

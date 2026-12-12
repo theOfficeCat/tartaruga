@@ -4,6 +4,8 @@ LD=riscv64-unknown-elf-ld
 
 all: memcpy.elf
 
+.PHONY: all clean
+
 memcpy.o: memcpy.c
 	$(CC) -c -march=rv32im -mabi=ilp32 memcpy.c -ffreestanding -g -O0
 

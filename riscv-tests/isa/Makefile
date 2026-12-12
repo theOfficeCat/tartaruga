@@ -22,6 +22,8 @@ include $(src_dir)/rv32um/Makefrag
 
 default: all
 
+.PHONY: default all run clean
+
 .DELETE_ON_ERROR:
 
 #--------------------------------------------------------------------

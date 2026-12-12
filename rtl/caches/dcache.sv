@@ -58,11 +58,14 @@ module dcache
         end
     end
 
-    assign ready_o = (state == IDLE) && ( (!valid_i) || (hit && !we_i) || (hit && we_i && mem_rsp_valid_i) );
+    assign ready_o = (state == IDLE && (!valid_i || (hit && !we_i))) ||
+                     (state == WAIT_WRITE && mem_rsp_valid_i);
 
     typedef enum logic [1:0] {
         IDLE,
-        MISS
+        MISS,
+        WAIT_FILL,
+        WAIT_WRITE
     } state_t;
 
     state_t state, next_state;
@@ -74,11 +77,16 @@ module dcache
             IDLE: begin
                 if (valid_i && !hit) begin
                     next_state = MISS;
-                end else begin
-                    next_state = IDLE;
+                end else if (valid_i && hit && we_i && mem_req_ready_i) begin
+                    next_state = WAIT_WRITE;
                 end
             end
             MISS: begin
+                if (mem_req_ready_i) begin
+                    next_state = WAIT_FILL;
+                end
+            end
+            WAIT_FILL, WAIT_WRITE: begin
                 if (mem_rsp_valid_i) begin
                     next_state = IDLE;
                 end
@@ -155,11 +163,11 @@ module dcache
 
         end else begin
             state <= next_state;
-            if (state == MISS && mem_rsp_valid_i) begin
+            if (state == WAIT_FILL && mem_rsp_valid_i) begin
                 cache_mem[rsp_index].data <= mem_data_line_i;
                 cache_mem[rsp_index].tag <= rsp_tag;
                 cache_mem[rsp_index].valid <= 1'b1;
-            end else if (state == IDLE && valid_i && hit && we_i) begin
+            end else if (state == IDLE && valid_i && hit && we_i && mem_req_ready_i) begin
                 cache_mem[index].data <= line;
             end
         end

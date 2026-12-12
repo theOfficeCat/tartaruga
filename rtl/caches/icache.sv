@@ -125,7 +125,8 @@ module icache
                 rsp_index = rsp_mem_addr_i[OFFSET_BITS + INDEX_BITS - 1 : OFFSET_BITS];
                 rsp_tag = rsp_mem_addr_i[31 : OFFSET_BITS + INDEX_BITS];
 
-                fill_way = lru_way[rsp_index];
+                // A concurrent hit in this set makes the other way the victim.
+                fill_way = (hit && index == rsp_index) ? ~hit_way_sel : lru_way[rsp_index];
 
                 cache_mem[rsp_index][fill_way].valid <= 1'b1;
                 cache_mem[rsp_index][fill_way].tag <= rsp_tag;

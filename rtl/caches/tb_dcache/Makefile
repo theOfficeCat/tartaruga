@@ -1,4 +1,4 @@
-TOP       := tb_new_dcache
+TOP       := tb_dcache
 OBJ_DIR   := obj_dir
 EXE       := $(OBJ_DIR)/V$(TOP)
 
@@ -7,8 +7,8 @@ VERILATOR := verilator
 SV_SRCS := \
 	../../../includes/tartaruga_pkg.sv \
 	../../../includes/riscv_pkg.sv \
-	../new_dcache.sv \
-	tb_new_dcache.sv
+	../dcache.sv \
+	tb_dcache.sv
 
 VERILATOR_FLAGS := \
 	--binary \

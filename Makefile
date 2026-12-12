@@ -18,7 +18,7 @@ VERILATOR_FLAGS ?= --cc --exe --trace-fst --trace-structs --trace-depth 99 -Wall
 
 # --- lectura de filelist: ignora comentarios y líneas vacías ---
 # cada línea del FILELIST debe ser la ruta a un .v / .sv
-SRCS := $(shell awk '!/^#/ && NF {print $$0}' $(FILELIST))
+SRCS := $(shell awk '!/^[[:space:]]*#/ && NF {print $$0}' $(FILELIST))
 
 # fichero ejecutable esperado (Verilator genera V$(TOP) dentro de BUILD_DIR)
 EXEC := $(BUILD_DIR)/V$(TOP)
@@ -58,7 +58,7 @@ wave: all
 # Muestra las fuentes leídas desde filelist (útil para depuración)
 show-files:
 	@echo "=== Files read from $(FILELIST) ==="
-	@awk '{ if ($$0 ~ /^#/ || $$0 ~ /^$$/) next; print $$0 }' $(FILELIST)
+	@printf '%s\n' $(SRCS)
 
 clean:
 	@echo "Cleaning $(BUILD_DIR) and Verilator-generated files..."

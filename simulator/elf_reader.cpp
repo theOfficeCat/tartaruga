@@ -92,6 +92,7 @@ bool load_elf(const char *path, uint32_t &entry)
     }
 
     bool has_load_segment = false;
+    bool has_executable_entry = false;
     for (const auto &segment : segments) {
         if (segment.p_type != PT_LOAD)
             continue;
@@ -103,6 +104,19 @@ bool load_elf(const char *path, uint32_t &entry)
             std::cerr << "ELF load segment exceeds the file or guest RAM\n";
             return false;
         }
+        if ((segment.p_flags & PF_X) && header.e_entry >= segment.p_vaddr &&
+            uint64_t{header.e_entry} + 4 <= uint64_t{segment.p_vaddr} + segment.p_filesz) {
+            has_executable_entry = true;
+        }
+    }
+
+    if (!has_load_segment) {
+        std::cerr << "ELF has no loadable segments\n";
+        return false;
+    }
+    if (!has_executable_entry) {
+        std::cerr << "ELF entry is not in executable segment data\n";
+        return false;
     }
 
     for (const auto &segment : segments) {
@@ -110,10 +124,6 @@ bool load_elf(const char *path, uint32_t &entry)
             return false;
     }
 
-    if (!has_load_segment) {
-        std::cerr << "ELF has no loadable segments\n";
-        return false;
-    }
     entry = header.e_entry;
     return true;
 }

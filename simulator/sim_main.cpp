@@ -72,10 +72,13 @@ int main(int argc, char **argv) {
     // Bucle principal de simulación
     //const uint64_t max_cycles = 10000; // límite de seguridad
     //for (uint64_t cycle = 0; cycle < max_cycles && !Verilated::gotFinish(); ++cycle) {
+    // A cold load can wait for four older stores, each with a fill and a
+    // write-through, before fetching its own line. Allow for that latency.
+    constexpr uint32_t max_cycles_without_commit = 256;
     uint32_t cycles_without_commit = 0;
     uint32_t total_cycles = 0;
     uint32_t commited_instructions = 0;
-    while (!Verilated::gotFinish() && cycles_without_commit <= 100) {
+    while (!Verilated::gotFinish() && cycles_without_commit <= max_cycles_without_commit) {
         // clock negativo
         top->clk_i = 0;
         top->eval();
@@ -110,7 +113,8 @@ int main(int argc, char **argv) {
 
     const bool success = Verilated::gotFinish() && top->execution_succeeded_o;
     if (!Verilated::gotFinish()) {
-        std::cout << "[sim] Execution killed for more than 100 cycles without commiting instructions" << std::endl;
+        std::cout << "[sim] Execution killed after more than " << max_cycles_without_commit
+                  << " cycles without committing instructions\n";
     }
 
     const bool memory_dump_written = write_mem_dump("memory_dump.txt");

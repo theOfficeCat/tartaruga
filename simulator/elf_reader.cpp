@@ -95,7 +95,7 @@ extern bool load_elf(const char *path)
     if (!elf)
     {
         std::cerr << "Not able to open the file\n";
-        return 1;
+        return false;
     }
 
     unsigned char ident[EI_NIDENT];

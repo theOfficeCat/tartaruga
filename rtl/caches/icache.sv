@@ -106,10 +106,10 @@ module icache
                 held_addr <= mem_pc_o;
             end
 
-            if (req_valid_o && req_ready_i) begin
-                pending_req <= 1'b1;
-            end else if (rsp_valid_i) begin
+            if (rsp_valid_i) begin
                 pending_req <= 1'b0;
+            end else if (req_valid_o && req_ready_i) begin
+                pending_req <= 1'b1;
             end
 
             if (hit) begin

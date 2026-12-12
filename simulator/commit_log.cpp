@@ -19,6 +19,7 @@ extern "C" void print_commit(int pc, int instr, int result) {
               << "\tresult: 0x" << std::setw(8) << result << std::endl;
 }
 
-extern "C" void close_commit() {
+extern "C" bool close_commit() {
     commit_file.close();
+    return static_cast<bool>(commit_file);
 }

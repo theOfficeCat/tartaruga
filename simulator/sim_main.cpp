@@ -8,10 +8,10 @@
 
 extern "C" bool load_data(const char* path);
 extern "C" bool init_commit(const std::string &path);
-extern "C" void close_commit();
+extern "C" bool close_commit();
 
 extern "C" bool init_kanata(const std::string &path);
-extern "C" void close_kanata();
+extern "C" bool close_kanata(const std::string &path);
 
 extern bool load_elf(const char *path, uint32_t &entry);
 extern bool write_mem_dump(const char* path);
@@ -35,8 +35,9 @@ int main(int argc, char **argv) {
         std::cerr << "Failed to load ELF file: " << argv[1] << std::endl;
         return 1;
     }
-    const std::string program_path(argv[1]);
-    if (!init_commit(program_path + ".commit") || !init_kanata(program_path + ".kanata"))
+    const std::string commit_path = std::string(argv[1]) + ".commit";
+    const std::string kanata_path = std::string(argv[1]) + ".kanata";
+    if (!init_commit(commit_path) || !init_kanata(kanata_path))
         return EXIT_FAILURE;
 
     Verilated::traceEverOn(true); // activa trazas globales antes del eval
@@ -122,8 +123,11 @@ int main(int argc, char **argv) {
     top->final();
     delete top;
 
-    close_commit();
-    close_kanata();
+    const bool commit_written = close_commit();
+    if (!commit_written)
+        std::cerr << "Could not write commit log: " << commit_path << '\n';
+    const bool kanata_written = close_kanata(kanata_path);
 
-    return success && memory_dump_written ? EXIT_SUCCESS : EXIT_FAILURE;
+    return success && memory_dump_written && commit_written && kanata_written
+        ? EXIT_SUCCESS : EXIT_FAILURE;
 }

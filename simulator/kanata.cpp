@@ -78,7 +78,11 @@ extern "C" bool init_kanata(const std::string &path) {
     next_retire_id = 0;
 
     kanata_dbg_file << "Kanata Debug Log" << std::endl;
-    return static_cast<bool>(kanata_file) && static_cast<bool>(kanata_dbg_file);
+    if (!kanata_file)
+        std::cerr << "Could not write Kanata log: " << path << '\n';
+    if (!kanata_dbg_file)
+        std::cerr << "Could not write Kanata debug log: kanata_dbg.log\n";
+    return kanata_file && kanata_dbg_file;
 }
 
 extern "C" void print_kanata(
@@ -157,8 +161,13 @@ extern "C" void print_kanata(
     advance_stage(id_writeback, valid_writeback == sv_1, WRITEBACK);
 }
 
-extern "C" void close_kanata() {
+extern "C" bool close_kanata(const std::string &path) {
     flush_instructions();
     kanata_file.close();
     kanata_dbg_file.close();
+    if (!kanata_file)
+        std::cerr << "Could not write Kanata log: " << path << '\n';
+    if (!kanata_dbg_file)
+        std::cerr << "Could not write Kanata debug log: kanata_dbg.log\n";
+    return kanata_file && kanata_dbg_file;
 }

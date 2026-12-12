@@ -21,6 +21,7 @@ unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh
 
 failed_tests=()  # array para guardar los fallidos
 total_run=0
+test_timeout=${ISA_TEST_TIMEOUT:-30s}
 
 for test in assembled_tests/rv32u*-p-*;
 do
@@ -36,11 +37,16 @@ do
     if [ $supported -eq 1 ]; then
         total_run=$((total_run + 1))
         tmp_file=$(mktemp)
-        if ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null &&
-           grep -q "^Execution succeeded$" "$tmp_file"; then
+        run_status=0
+        timeout --kill-after=1s "$test_timeout" ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null ||
+            run_status=$?
+        if [ "$run_status" -eq 0 ] && grep -q "^Execution succeeded$" "$tmp_file"; then
             echo "✅ test $test succeeded"
         else
             echo "❌ test $test failed"
+            if [ "$run_status" -eq 124 ]; then
+                echo "   timed out after $test_timeout"
+            fi
             failed_tests+=("$test")
         fi
 

@@ -8,27 +8,23 @@
 extern "C" void write_mem(int addr, int data);
 extern "C" int read_mem(int addr);
 
-template <typename Elf_Ehdr, typename Elf_Shdr>
-void extract_sections(std::ifstream &elf)
+static void extract_sections(std::ifstream &elf, const Elf32_Ehdr &ehdr)
 {
-    Elf_Ehdr ehdr;
-    elf.read(reinterpret_cast<char *>(&ehdr), sizeof(ehdr));
-
     // Leer tabla de secciones
     elf.seekg(ehdr.e_shoff, std::ios::beg);
-    std::vector<Elf_Shdr> shdrs(ehdr.e_shnum);
+    std::vector<Elf32_Shdr> shdrs(ehdr.e_shnum);
     elf.read(reinterpret_cast<char *>(shdrs.data()),
-             ehdr.e_shnum * sizeof(Elf_Shdr));
+             ehdr.e_shnum * sizeof(Elf32_Shdr));
 
     // Leer string table de secciones
-    Elf_Shdr shstr = shdrs[ehdr.e_shstrndx];
+    Elf32_Shdr shstr = shdrs[ehdr.e_shstrndx];
     std::vector<char> shstrtab(shstr.sh_size);
     elf.seekg(shstr.sh_offset, std::ios::beg);
     elf.read(shstrtab.data(), shstr.sh_size);
 
     for (size_t i = 0; i < shdrs.size(); ++i)
     {
-        const Elf_Shdr &sh = shdrs[i];
+        const Elf32_Shdr &sh = shdrs[i];
 
         if (sh.sh_type != SHT_PROGBITS || !(sh.sh_flags & SHF_ALLOC) || sh.sh_size == 0)
             continue;
@@ -93,9 +89,13 @@ extern bool load_elf(const char *path)
         return false;
     }
 
-    unsigned char ident[EI_NIDENT];
-    elf.read(reinterpret_cast<char *>(ident), EI_NIDENT);
+    Elf32_Ehdr ehdr;
+    if (!elf.read(reinterpret_cast<char *>(&ehdr), sizeof(ehdr))) {
+        std::cerr << "Could not read ELF header\n";
+        return false;
+    }
 
+    const unsigned char *ident = ehdr.e_ident;
     if (ident[EI_MAG0] != ELFMAG0 ||
         ident[EI_MAG1] != ELFMAG1 ||
         ident[EI_MAG2] != ELFMAG2 ||
@@ -105,22 +105,14 @@ extern bool load_elf(const char *path)
         return false;
     }
 
-    elf.seekg(0, std::ios::beg);
-
-    if (ident[EI_CLASS] == ELFCLASS32)
+    if (ident[EI_CLASS] != ELFCLASS32 || ident[EI_DATA] != ELFDATA2LSB ||
+        ehdr.e_machine != EM_RISCV)
     {
-        extract_sections<Elf32_Ehdr, Elf32_Shdr>(elf);
-    }
-    else if (ident[EI_CLASS] == ELFCLASS64)
-    {
-        extract_sections<Elf64_Ehdr, Elf64_Shdr>(elf);
-    }
-    else
-    {
-        std::cerr << "Unknown ELF class\n";
+        std::cerr << "Expected a little-endian RV32 ELF executable\n";
         return false;
     }
 
+    extract_sections(elf, ehdr);
     return true;
 }
 

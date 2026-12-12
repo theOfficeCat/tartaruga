@@ -14,4 +14,4 @@ matrix_mul.elf: entry.o matrix_mul.o ../common/linker.ld
 	$(LD) -nostdlib -m elf32lriscv -T ../common/linker.ld entry.o matrix_mul.o -o matrix_mul.elf
 
 clean:
-	rm -f *.o *.elf
+	rm -f entry.o matrix_mul.o matrix_mul.elf

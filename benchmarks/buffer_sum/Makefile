@@ -14,4 +14,4 @@ buffer_sum.elf: entry.o buffer_sum.o ../common/linker.ld
 	$(LD) -nostdlib -m elf32lriscv -T ../common/linker.ld entry.o buffer_sum.o -o buffer_sum.elf
 
 clean:
-	rm -f *.o *.elf
+	rm -f entry.o buffer_sum.o buffer_sum.elf

@@ -14,4 +14,4 @@ memcpy.elf: entry.o memcpy.o ../common/linker.ld
 	$(LD) -nostdlib -m elf32lriscv -T ../common/linker.ld entry.o memcpy.o -o memcpy.elf
 
 clean:
-	rm -f *.o *.elf
+	rm -f entry.o memcpy.o memcpy.elf

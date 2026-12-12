@@ -36,11 +36,12 @@ module exe
 
         exe_pipe_d[0] = NOP_INSTR;
 
-        if (exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages].valid == 1'b1) begin
-            stall_o = 1'b1;
-        end
-        else begin
-            exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages] = decode_to_exe_i;
+        if (decode_to_exe_i.valid) begin
+            if (exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages].valid) begin
+                stall_o = 1'b1;
+            end else begin
+                exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages] = decode_to_exe_i;
+            end
         end
     end
 

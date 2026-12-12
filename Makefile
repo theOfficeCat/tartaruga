@@ -28,7 +28,7 @@ EXEC := $(BUILD_DIR)/V$(TOP)
 all: $(EXEC)
 
 # Regla principal: correr Verilator y compilar con el Makefile que genera
-$(EXEC): $(FILELIST) $(SIM_MAIN)
+$(EXEC): $(FILELIST) $(SRCS) $(SIM_MAIN)
 	@echo "=== Verilating: top=$(TOP), build_dir=$(BUILD_DIR) ==="
 	@mkdir -p $(BUILD_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build

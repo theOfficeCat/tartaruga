@@ -41,22 +41,28 @@ module mem
 
     logic sb_ready;
     logic sb_rsp_valid;
+    logic sb_rsp_ready;
+    logic mmio_store;
+    localparam bus32_t EXIT_ADDR = 32'h40000000;
+    localparam bus32_t OUTPUT_ADDR = 32'h40000004;
+
+    bus32_t sb_out_addr;
+    assign mmio_store = sb_rsp_valid && (sb_out_addr == EXIT_ADDR || sb_out_addr == OUTPUT_ADDR);
+    assign sb_rsp_ready = mmio_store || dcache_ready;
 
     logic request_to_dcache;
-    assign request_to_dcache = is_load || sb_rsp_valid;
+    assign request_to_dcache = is_load || mem_we;
 
     logic mem_we;
-    assign mem_we = sb_rsp_valid;
+    assign mem_we = sb_rsp_valid && !mmio_store;
 
     logic bypass_from_sb;
     bus32_t data_from_sb;
 
     logic is_collision;
-    assign is_collision = is_load && sb_rsp_valid && !bypass_from_sb; // There is a load and the store buffer is storing at the same time
+    assign is_collision = is_load && mem_we && !bypass_from_sb;
 
-    bus32_t sb_out_addr;
-
-    assign dcache_addr = sb_rsp_valid ? sb_out_addr : exe_to_mem_i.result;
+    assign dcache_addr = mem_we ? sb_out_addr : exe_to_mem_i.result;
 
     store_buffer store_buffer_inst (
         .clk_i(clk_i),
@@ -69,7 +75,7 @@ module mem
         .req_valid_i(is_store && still_alive_i),
         .req_ready_o(sb_ready),
         .rsp_valid_o(sb_rsp_valid),
-        .rsp_ready_i(dcache_ready),
+        .rsp_ready_i(sb_rsp_ready),
         .addr_o(sb_out_addr),
         .data_wr_o(dcache_wr_data),
         .store_buffer_idx_o(mem_to_wb_o.store_buffer_idx),
@@ -114,7 +120,7 @@ module mem
     );
 
     always_ff @(posedge clk_i) begin
-        if (sb_rsp_valid && sb_out_addr == 32'h40000000) begin
+        if (mmio_store && sb_out_addr == EXIT_ADDR) begin
             if (dcache_wr_data == 32'h1) begin
                 $display("Execution succeeded");
                 $finish();
@@ -127,7 +133,7 @@ module mem
                 $display("Error");
                 $finish();
             end
-        end else if (sb_rsp_valid && sb_out_addr == 32'h40000004) begin
+        end else if (mmio_store && sb_out_addr == OUTPUT_ADDR) begin
             $display("Output: %d", dcache_wr_data);
         end
     end

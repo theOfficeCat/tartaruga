@@ -10,6 +10,7 @@ SECTIONS {
 		PROVIDE(bss_start = .);
 		*(.bss .bss.* .sbss .sbss.*);
 		*(COMMON);
+		. = ALIGN(16);
 		. += 4096;
 		PROVIDE(stack_top = .);
 		. += 4096;

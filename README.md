@@ -84,7 +84,7 @@ cd ..
 ### Ejecutar pruebas arquitecturales ACT4
 
 Se necesita `mise`, un compilador `riscv64-unknown-elf-gcc` con soporte RV32 y
-`sail_riscv_sim` **0.12** en el `PATH`. Desde la raíz de Tartaruga:
+`sail_riscv_sim` **0.17.1** en el `PATH`. Desde la raíz de Tartaruga:
 
 ```sh
 git submodule update --init riscv-arch-test
@@ -92,9 +92,9 @@ make all
 cd riscv-arch-test
 mise trust
 mise exec -- uv sync --locked
-make testgen EXTENSIONS=I,Zmmul JOBS=8
-mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul -j 8
-mise exec -- uv run python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" work/tartaruga/elfs -j 8 --timeout 30
+make testgen EXTENSIONS=I,Zmmul
+mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul
+mise exec -- uv run python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" work/tartaruga/elfs --timeout 30
 ```
 
 ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF

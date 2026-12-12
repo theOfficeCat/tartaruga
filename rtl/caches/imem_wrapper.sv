@@ -24,14 +24,6 @@ module imem_wrapper
     output logic [511:0] instr_line_o
 );
 
-    bus32_t imem [IMEM_POS-1:0];
-
-    initial begin
-        for (int i = 0; i < IMEM_POS; ++i) begin
-            imem[i] = read_mem(i);
-        end
-    end
-
     localparam int LAT = 5;
 
     bus32_t req_addr_pipe [LAT-1:0];

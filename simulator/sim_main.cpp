@@ -7,10 +7,10 @@
 #include <string>
 
 extern "C" bool load_data(const char* path);
-extern "C" void init_commit(std::string path);
+extern "C" bool init_commit(const std::string &path);
 extern "C" void close_commit();
 
-extern "C" void init_kanata(std::string path);
+extern "C" bool init_kanata(const std::string &path);
 extern "C" void close_kanata();
 
 extern bool load_elf(const char *path, uint32_t &entry);
@@ -35,8 +35,9 @@ int main(int argc, char **argv) {
         std::cerr << "Failed to load ELF file: " << argv[1] << std::endl;
         return 1;
     }
-    init_commit(std::string(argv[1]) + std::string(".commit"));
-    init_kanata(std::string(argv[1]) + std::string(".kanata"));
+    const std::string program_path(argv[1]);
+    if (!init_commit(program_path + ".commit") || !init_kanata(program_path + ".kanata"))
+        return EXIT_FAILURE;
 
     Verilated::traceEverOn(true); // activa trazas globales antes del eval
 

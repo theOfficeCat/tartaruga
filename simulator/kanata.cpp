@@ -1,6 +1,7 @@
 #include "Vtop__Dpi.h"
 #include <iomanip>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <string>
 
@@ -57,8 +58,18 @@ static void flush_instructions() {
     instruction_stage.clear();
 }
 
-extern "C" void init_kanata(std::string path) {
-    kanata_file = std::ofstream(path);
+extern "C" bool init_kanata(const std::string &path) {
+    kanata_file.open(path);
+    if (!kanata_file) {
+        std::cerr << "Could not open Kanata log: " << path << '\n';
+        return false;
+    }
+
+    kanata_dbg_file.open("kanata_dbg.log");
+    if (!kanata_dbg_file) {
+        std::cerr << "Could not open Kanata debug log: kanata_dbg.log\n";
+        return false;
+    }
 
     kanata_file << "Kanata\t0004" << std::endl;
     kanata_file << "C=\t0" << std::endl;
@@ -66,8 +77,8 @@ extern "C" void init_kanata(std::string path) {
     instruction_stage.clear();
     next_retire_id = 0;
 
-    kanata_dbg_file = std::ofstream("kanata_dbg.log");
     kanata_dbg_file << "Kanata Debug Log" << std::endl;
+    return static_cast<bool>(kanata_file) && static_cast<bool>(kanata_dbg_file);
 }
 
 extern "C" void print_kanata(

@@ -123,8 +123,10 @@ module store_buffer
         // Default read data
         data_rd_o = '0;
         bypass_o = 1'b0;
-        // Search for matching address in store buffer
-        for (store_buffer_idx_t i = (tail_ptr_q - 1)%STORE_BUFFER_SIZE; i != tail_ptr_q; i = (i - 1 + STORE_BUFFER_SIZE)%STORE_BUFFER_SIZE) begin
+        // Search newest to oldest, including the tail slot when the buffer is full.
+        for (int offset = 1; offset <= STORE_BUFFER_SIZE; offset++) begin
+            store_buffer_idx_t i;
+            i = store_buffer_idx_t'((int'(tail_ptr_q) + STORE_BUFFER_SIZE - offset) % STORE_BUFFER_SIZE);
             if (store_buffer_q[i].valid && (store_buffer_q[i].addr == addr_i)) begin
                 data_rd_o = store_buffer_q[i].data;
                 bypass_o = 1'b1;

@@ -82,11 +82,23 @@ module exe
     );
 
     assign exe_to_mem_o.branch_taken = taken_branch & (exe_pipe_d[MAX_EXE_STAGES-1].instr.jump_kind != BNONE) & exe_pipe_d[MAX_EXE_STAGES-1].valid;
-    assign exe_to_mem_o.instr = exe_pipe_d[MAX_EXE_STAGES-1].instr;
+    instr_data_t result_instr;
+    assign result_instr = exe_pipe_d[MAX_EXE_STAGES-1].instr;
     assign exe_to_mem_o.valid = exe_pipe_d[MAX_EXE_STAGES-1].valid;
     assign exe_to_mem_o.data_rs2 = exe_pipe_d[MAX_EXE_STAGES-1].data_rs2;
     logic indirect_jump;
-    assign indirect_jump = exe_to_mem_o.instr.jump_kind == JUMP && exe_to_mem_o.instr.rs1_or_pc == RS1;
-    assign exe_to_mem_o.result = exe_to_mem_o.instr.is_mul ? res_mul :
+    assign indirect_jump = result_instr.jump_kind == JUMP && result_instr.rs1_or_pc == RS1;
+    assign exe_to_mem_o.result = result_instr.is_csr ? exe_pipe_d[MAX_EXE_STAGES-1].system_result :
+                                 result_instr.is_mul ? res_mul :
                                  indirect_jump ? {res_alu[31:1], 1'b0} : res_alu;
+
+    always_comb begin
+        exe_to_mem_o.instr = result_instr;
+        // A taken misaligned jump/branch traps at the source, before writing rd.
+        if (exe_to_mem_o.branch_taken && exe_to_mem_o.result[1:0] != 2'b00) begin
+            exe_to_mem_o.instr.xcpt = 1'b1;
+            exe_to_mem_o.instr.xcpt_code = XCPT_INSTR_ADDR_MISALIGNED;
+            exe_to_mem_o.instr.mtval = exe_to_mem_o.result;
+        end
+    end
 endmodule

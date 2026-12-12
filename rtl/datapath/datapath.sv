@@ -42,13 +42,15 @@ module datapath
     bus32_t commit_result;
     logic commit_write_enable;
     logic commit_store_to_mem;
-    bus32_t commit_new_pc;
+    bus32_t commit_new_pc, trap_vector, return_pc;
     logic commit_branch_taken;
     int commit_kanata_id;
     store_buffer_idx_t commit_store_buffer_idx;
     logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer;
     logic commit_xcpt;
     xcpt_code_t commit_xcpt_code;
+    bus32_t commit_mtval, commit_csr_write_data;
+    logic commit_we_csr;
 
     logic rob_full, rob_empty;
 
@@ -63,7 +65,8 @@ module datapath
 
     int id_fetch, id_decode, id_exe, id_mem, id_wb;
 
-    logic fetch_missaligned;
+    logic xcpt_fetch, xcpt_decode;
+    xcpt_code_t xcpt_code_fetch, xcpt_code_decode;
 
     // Fetch
     fetch fetch_inst (
@@ -71,13 +74,14 @@ module datapath
         .rstn_i(rstn_i),
         .reset_pc_i(reset_pc_i),
         .taken_branch_i(commit_branch_taken),
-        .new_pc_i(commit_new_pc),
+        .new_pc_i(commit_xcpt ? trap_vector : commit_new_pc),
         .stall_i(stall_fetch),
         .pc_o(pc_fetch),
         .instr_o(instruction_d),
         .valid_o(valid_fetch),
         .kanata_id_o(id_fetch),
-        .xcpt_missaligned_o(fetch_missaligned)
+        .xcpt_o(xcpt_fetch),
+        .xcpt_code_o(xcpt_code_fetch)
     );
 /*
     always_ff @(negedge rstn_i, posedge clk_i) begin
@@ -90,14 +94,6 @@ module datapath
         end
     end
 */
-    logic xcpt_fetch, xcpt_decode;
-    xcpt_code_t xcpt_code_fetch, xcpt_code_decode;
-
-    always_comb begin
-        xcpt_fetch = fetch_missaligned;
-        xcpt_code_fetch = XCPT_INSTR_ADDR_MISALIGNED;
-    end
-
     always_ff @(negedge rstn_i, posedge clk_i) begin
         if (~rstn_i || commit_branch_taken) begin
             instruction_q <= '0;
@@ -131,8 +127,6 @@ module datapath
         end
     end
 
-    bus32_t mtval_decode;
-
     // Decode
     decode_to_exe_t decode_to_exe_d, decode_to_exe_q;
 
@@ -140,16 +134,30 @@ module datapath
 
     bus32_t regfile_rs1_data, regfile_rs2_data;
 
-    logic csr_read_valid;
-    bus32_t csr_read_data;
+    logic csr_write_intent, csr_illegal;
+    logic [2:0] system_funct3;
+    bus32_t csr_read_data, csr_operand, csr_write_data;
+
+    // CSR address and write intent are independent of CSR read data and legality.
+    assign system_funct3 = instruction_q.itype.func3;
+    assign csr_write_intent = system_funct3[1:0] == 2'b01 ||
+                              instruction_q.itype.rs1 != '0;
+    assign csr_operand = system_funct3[2] ? bus32_t'(instruction_q.itype.rs1) :
+                                           decode_to_exe_d.data_rs1;
+    always_comb begin
+        case (system_funct3[1:0])
+            2'b10: csr_write_data = csr_read_data | csr_operand;
+            2'b11: csr_write_data = csr_read_data & ~csr_operand;
+            default: csr_write_data = csr_operand;
+        endcase
+    end
 
     decoder decoder_inst (
         .pc_i(pc_decode),
         .instr_i(instruction_q),
         .rob_idx_i(rob_entry_decode),
         .id_decode_i(id_decode),
-        .mtval_i(mtval_decode),
-        .csr_illegal_i(!csr_read_valid),
+        .csr_illegal_i(csr_illegal),
         .xcpt_i(xcpt_decode),
         .xcpt_code_i(xcpt_code_decode),
         .instr_decoded_o(decode_to_exe_d.instr)
@@ -176,20 +184,22 @@ module datapath
         .clk_i(clk_i),
         .rstn_i(rstn_i),
 
-        .csr_read_i(decode_to_exe_d.instr.is_csr),
-        .csr_write_i(1'b0),
-        .csr_addr_rd_i(decode_to_exe_d.csr_addr),
-        .csr_addr_wr_i(12'b0),
-        .csr_write_data_i('0),
+        .read_addr_i(instruction_q.itype.imm),
+        .write_intent_i(csr_write_intent),
+        .illegal_o(csr_illegal),
+        .read_data_o(csr_read_data),
 
-        .xcpt_i(commit_xcpt),
-        .xcpt_code_i(commit_xcpt_code),
-        .xcpt_pc_i(commit_pc),
-        .xcpt_value_i('0),
+        .write_i(commit_we_csr),
+        .write_addr_i(commit_instr.itype.imm),
+        .write_data_i(commit_csr_write_data),
 
-        .csr_read_valid_o(csr_read_valid),
-        .csr_read_data_o(csr_read_data),
-        .csr_mtval_o(mtval_decode)
+        .trap_i(commit_xcpt),
+        .trap_code_i(commit_xcpt_code),
+        .trap_pc_i(commit_pc),
+        .trap_value_i(commit_mtval),
+        .mret_i(commit_valid && commit_instr.instruction == INSTR_MRET),
+        .trap_vector_o(trap_vector),
+        .return_pc_o(return_pc)
     );
 
     logic stall;
@@ -212,7 +222,7 @@ module datapath
 
     assign solved_hazard = solved_hazard_rs1 & solved_hazard_rs2;
 
-    assign decode_to_exe_d.csr_addr = decode_to_exe_d.immediate[11:0];
+    assign decode_to_exe_d.system_result = decode_to_exe_d.instr.mret ? return_pc : csr_read_data;
 
     always_comb begin
         decode_to_exe_d.data_rs1 = regfile_rs1_data;
@@ -252,7 +262,10 @@ module datapath
         end
     end
 
-    assign stall = (hazard_rob & ~solved_hazard) | stall_from_exe | (~valid_fetch) | rob_full | stall_from_mem | (decode_to_exe_d.instr.is_csr && !rob_empty) | rob_csr;
+    // Issue CSR accesses and mret with an empty ROB; hold younger issue until commit.
+    assign stall = (hazard_rob & ~solved_hazard) | stall_from_exe | (~valid_fetch) |
+                   rob_full | stall_from_mem | (valid_decode && decode_to_exe_d.instr.is_csr && !rob_empty) |
+                   rob_csr;
 
     assign decode_to_exe_d.valid = ~stall & valid_decode & ~commit_branch_taken;
 
@@ -341,6 +354,8 @@ module datapath
         .store_to_mem_i(decode_to_exe_d.instr.store_to_mem),
         .kanata_id_i(decode_to_exe_d.instr.kanata_id),
         .is_csr_i(decode_to_exe_d.instr.is_csr),
+        .we_csr_i(decode_to_exe_d.instr.is_csr && !decode_to_exe_d.instr.mret && csr_write_intent),
+        .csr_write_data_i(csr_write_data),
 
         .rob_entry_alloc_o(rob_entry_decode),
 
@@ -371,6 +386,9 @@ module datapath
         .discard_store_buffer_o(discard_store_buffer),
         .commit_xcpt_o(commit_xcpt),
         .commit_xcpt_code_o(commit_xcpt_code),
+        .commit_mtval_o(commit_mtval),
+        .commit_we_csr_o(commit_we_csr),
+        .commit_csr_write_data_o(commit_csr_write_data),
 
         .rob_full_o(rob_full),
         .rob_empty_o(rob_empty),

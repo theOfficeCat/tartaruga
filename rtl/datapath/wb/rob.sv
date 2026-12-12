@@ -16,6 +16,8 @@ module rob
     input logic          store_to_mem_i,
     input int            kanata_id_i,
     input logic          is_csr_i,
+    input logic          we_csr_i,
+    input bus32_t        csr_write_data_i,
 
     output rob_idx_t     rob_entry_alloc_o,
 
@@ -49,6 +51,9 @@ module rob
     output logic[STORE_BUFFER_SIZE-1:0] discard_store_buffer_o,
     output logic         commit_xcpt_o,
     output xcpt_code_t   commit_xcpt_code_o,
+    output bus32_t       commit_mtval_o,
+    output logic         commit_we_csr_o,
+    output bus32_t       commit_csr_write_data_o,
 
     output logic         rob_full_o,
     output logic         rob_empty_o,
@@ -93,6 +98,8 @@ module rob
             rob_d[tail_ptr_q].write_enable  = write_enable_i;
             rob_d[tail_ptr_q].store_to_mem  = store_to_mem_i;
             rob_d[tail_ptr_q].is_csr        = is_csr_i;
+            rob_d[tail_ptr_q].we_csr        = we_csr_i;
+            rob_d[tail_ptr_q].csr_write_data = csr_write_data_i;
             rob_d[tail_ptr_q].completed     = 1'b0; // Just in case a previous moment it was completed and flushed
             rob_d[tail_ptr_q].kanata_id     = kanata_id_i;
 
@@ -106,20 +113,24 @@ module rob
             rob_d[rob_entry_commit_i].completed    = 1'b1;
             rob_d[rob_entry_commit_i].result       = result_i;
             rob_d[rob_entry_commit_i].store_buffer_idx = store_buffer_idx_i;
-            rob_d[rob_entry_commit_i].new_pc       = (xcpt_i == 1'b1) ? mtval_i : new_pc_i;
-            rob_d[rob_entry_commit_i].branch_taken = (xcpt_i == 1'b1) ? 1'b1 : branch_taken_i;
+            rob_d[rob_entry_commit_i].new_pc       = new_pc_i;
+            rob_d[rob_entry_commit_i].branch_taken = branch_taken_i || xcpt_i;
             rob_d[rob_entry_commit_i].xcpt        = xcpt_i;
             rob_d[rob_entry_commit_i].xcpt_code   = xcpt_code_i;
+            rob_d[rob_entry_commit_i].mtval       = mtval_i;
+            if (xcpt_i) begin
+                rob_d[rob_entry_commit_i].store_to_mem = 1'b0;
+            end
         end
 
         // Commit logic
         if (rob_q[head_ptr_q].valid && rob_q[head_ptr_q].completed) begin
-            commit_valid_o           = 1'b1;
+            commit_valid_o           = !rob_q[head_ptr_q].xcpt;
             commit_pc_o              = rob_q[head_ptr_q].pc;
             commit_instr_o           = rob_q[head_ptr_q].instr;
             commit_rd_addr_o         = rob_q[head_ptr_q].addr_rd;
             commit_result_o          = rob_q[head_ptr_q].result;
-            commit_write_enable_o    = rob_q[head_ptr_q].write_enable;
+            commit_write_enable_o    = commit_valid_o && rob_q[head_ptr_q].write_enable;
             commit_store_to_mem_o    = rob_q[head_ptr_q].store_to_mem;
             commit_new_pc_o          = rob_q[head_ptr_q].new_pc;
             commit_branch_taken_o    = rob_q[head_ptr_q].branch_taken;
@@ -127,6 +138,9 @@ module rob
             commit_store_buffer_idx_o = rob_q[head_ptr_q].store_buffer_idx;
             commit_xcpt_o            = rob_q[head_ptr_q].xcpt;
             commit_xcpt_code_o       = rob_q[head_ptr_q].xcpt_code;
+            commit_mtval_o           = rob_q[head_ptr_q].mtval;
+            commit_we_csr_o          = commit_valid_o && rob_q[head_ptr_q].we_csr;
+            commit_csr_write_data_o  = rob_q[head_ptr_q].csr_write_data;
             rob_d[head_ptr_q].valid    = 1'b0; // Mark entry as free
 
             head_ptr_d               = (head_ptr_q + 1) % ROB_SIZE;
@@ -144,6 +158,9 @@ module rob
             commit_store_buffer_idx_o = '0;
             commit_xcpt_o = 1'b0;
             commit_xcpt_code_o = XCPT_ILLEGAL_INSTR;
+            commit_mtval_o = '0;
+            commit_we_csr_o = 1'b0;
+            commit_csr_write_data_o = '0;
 
             head_ptr_d = head_ptr_q;
         end
@@ -222,19 +239,7 @@ module rob
             head_ptr_q <= '0;
             tail_ptr_q <= '0;
             for (int i = 0; i < ROB_SIZE; i++) begin
-                rob_q[i].valid      <= 1'b0;
-                rob_q[i].completed  <= 1'b0;
-                rob_q[i].pc         <= '0;
-                rob_q[i].instr      <= '0;
-                rob_q[i].addr_rd    <= '0;
-                rob_q[i].write_enable <= 1'b0;
-                rob_q[i].store_to_mem <= 1'b0;
-                rob_q[i].result     <= '0;
-                rob_q[i].new_pc     <= '0;
-                rob_q[i].branch_taken <= 1'b0;
-                rob_q[i].kanata_id  <= 0;
-                rob_q[i].xcpt      <= 1'b0;
-                rob_q[i].xcpt_code <= XCPT_ILLEGAL_INSTR;
+                rob_q[i] <= '0;
             end
         end else begin
             head_ptr_q <= head_ptr_d;

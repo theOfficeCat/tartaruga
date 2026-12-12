@@ -23,10 +23,7 @@ module fetch
         end
         else if (~stall_i || taken_branch_i) begin
             pc_q <= pc_d;
-
-            if (~stall_i && ~taken_branch_i) begin
-                kanata_id_counter <= kanata_id_counter + 1;
-            end
+            kanata_id_counter <= kanata_id_counter + 1;
         end
     end
 

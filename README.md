@@ -59,11 +59,15 @@ make all
 
 ### Ejecutar binarios
 
-```
-python3 prepare_program.py test.S
+Compila el programa como un ELF de RV32 con el código en la dirección `0`.
+El simulador empieza a ejecutar en esa dirección. Por ejemplo:
 
-./run_tartaruga.sh (fichero).program # el generado por el script de python
+```sh
+riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -Wl,-Ttext=0 test.S -o test.elf
+make run RUN_ARGS=test.elf
 ```
+
+El programa indica éxito escribiendo `1` en `0x40000000`, o fallo escribiendo `2`.
 
 ### Ejecutar ISA tests
 
@@ -96,4 +100,3 @@ riscv64-unknown-elf-as -march=rv32i
 ## Instructions information
 
 [https://msyksphinz-self.github.io/riscv-isadoc/html/rvi.html#sw](https://msyksphinz-self.github.io/riscv-isadoc/html/rvi.html#sw)
-

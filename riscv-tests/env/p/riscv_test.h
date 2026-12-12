@@ -107,6 +107,8 @@
   li x31, 0;
 
 #define RVTEST_CODE_BEGIN                                               \
+    .globl _start;                                                      \
+_start:                                                                 \
     INIT_XREG
     
 
@@ -131,4 +133,3 @@
 #define TESTNUM gp
 
 #endif
-

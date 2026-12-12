@@ -10,7 +10,7 @@ matrix_mul.o: matrix_mul.c
 entry.o: ../common/entry.S
 	$(AS) -march=rv64im -mabi=lp64 -g -c ../common/entry.S -o entry.o
 
-matrix_mul.elf: entry.o matrix_mul.o
+matrix_mul.elf: entry.o matrix_mul.o ../common/linker.ld
 	$(LD) -nostdlib -m elf64lriscv -T ../common/linker.ld entry.o matrix_mul.o -o matrix_mul.elf
 
 clean:

@@ -10,7 +10,7 @@ memcpy.o: memcpy.c
 entry.o: ../common/entry.S
 	$(AS) -march=rv32im -mabi=ilp32 -g -c ../common/entry.S -o entry.o
 
-memcpy.elf: entry.o memcpy.o
+memcpy.elf: entry.o memcpy.o ../common/linker.ld
 	$(LD) -nostdlib -m elf32lriscv -T ../common/linker.ld entry.o memcpy.o -o memcpy.elf
 
 clean:

@@ -10,7 +10,7 @@ buffer_sum.o: buffer_sum.c
 entry.o: ../common/entry.S
 	$(AS) -march=rv32im -mabi=ilp32 -g -c ../common/entry.S -o entry.o
 
-buffer_sum.elf: entry.o buffer_sum.o
+buffer_sum.elf: entry.o buffer_sum.o ../common/linker.ld
 	$(LD) -nostdlib -m elf32lriscv -T ../common/linker.ld entry.o buffer_sum.o -o buffer_sum.elf
 
 clean:

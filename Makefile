@@ -21,14 +21,14 @@ VERILATOR_FLAGS ?= --cc --exe --trace-fst --trace-structs --trace-depth 99 -Wall
 SRCS := $(shell awk '!/^[[:space:]]*#/ && NF {print $$0}' $(FILELIST))
 
 # fichero ejecutable esperado (Verilator genera V$(TOP) dentro de BUILD_DIR)
-EXEC := $(BUILD_DIR)/V$(TOP)
+EXEC := $(BUILD_DIR)/V$(strip $(TOP))
 
 .PHONY: all verilate build run wave clean show-files
 
 all: $(EXEC)
 
 # Regla principal: correr Verilator y compilar con el Makefile que genera
-$(EXEC): $(FILELIST) $(SRCS) $(SIM_MAIN)
+$(EXEC): $(lastword $(MAKEFILE_LIST)) $(FILELIST) $(SRCS) $(SIM_MAIN)
 	@echo "=== Verilating: top=$(TOP), build_dir=$(BUILD_DIR) ==="
 	@mkdir -p $(BUILD_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) -CFLAGS "$(CXXFLAGS)" -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build
@@ -36,6 +36,7 @@ $(EXEC): $(FILELIST) $(SRCS) $(SIM_MAIN)
 	@# si tu versión de verilator no soporta --build, puedes usar:
 	@# $(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
 	@# $(MAKE) -C $(BUILD_DIR) -f V$(TOP).mk
+	@test -x "$(EXEC)" && touch "$(EXEC)"
 	@echo "=== Build finished: $(EXEC) ==="
 
 # Forzar solo la generación de la capa verilator (sin compilar) -- útil para depurar

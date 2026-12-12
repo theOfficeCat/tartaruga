@@ -26,8 +26,7 @@ VERILATOR_FLAGS := \
 all: run
 
 $(EXE): $(SV_SRCS)
-	$(VERILATOR) $(VERILATOR_FLAGS) $(SV_SRCS)
-	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
+	$(VERILATOR) $(VERILATOR_FLAGS) --Mdir "$(OBJ_DIR)" $(SV_SRCS)
 
 run: $(EXE)
 	./$(EXE)

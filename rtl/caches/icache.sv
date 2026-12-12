@@ -46,7 +46,6 @@ module icache
 
     bus32_t line_aligned_addr;
     assign line_aligned_addr = {pc_i[31:OFFSET_BITS], {OFFSET_BITS{1'b0}}};
-    assign mem_pc_o = line_aligned_addr;
 
     logic hit;
     logic [ASSOCIATIVITY-1:0] hit_way;
@@ -70,10 +69,11 @@ module icache
     assign valid_o = hit;
 
     logic pending_req; // track if a request is pending
-    logic [INDEX_BITS-1:0] pending_index;
-    logic [TAG_BITS-1:0] pending_tag;
+    logic held_req;
+    bus32_t held_addr;
 
-    assign req_valid_o = (~hit && ~pending_req);
+    assign req_valid_o = !pending_req && (held_req || !hit);
+    assign mem_pc_o = held_req ? held_addr : line_aligned_addr;
     assign rsp_ready_o = 1'b1; // always ready to accept response
 
     instruction_t received_line[WORDS_PER_LINE];
@@ -87,8 +87,8 @@ module icache
     always_ff @(posedge clk_i or negedge rstn_i) begin
         if (!rstn_i) begin
             pending_req <= 1'b0;
-            pending_index <= '0;
-            pending_tag <= '0;
+            held_req <= 1'b0;
+            held_addr <= '0;
 
             for (int i = 0; i < NUM_SETS; i++) begin
                 lru_way[i] <= '0;
@@ -101,10 +101,13 @@ module icache
                 end
             end
         end else begin
+            if (req_valid_o) begin
+                held_req <= !req_ready_i;
+                held_addr <= mem_pc_o;
+            end
+
             if (req_valid_o && req_ready_i) begin
                 pending_req <= 1'b1;
-                pending_index <= index;
-                pending_tag <= tag_in;
             end else if (rsp_valid_i) begin
                 pending_req <= 1'b0;
             end

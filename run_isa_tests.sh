@@ -3,8 +3,8 @@
 rm -rf assembled_tests
 mkdir assembled_tests
 
-cp riscv-tests/isa/rv32ui-p* assembled_tests
-cp riscv-tests/isa/rv32um-p* assembled_tests
+cp riscv-tests/isa/rv32ui-p* assembled_tests || exit 1
+cp riscv-tests/isa/rv32um-p* assembled_tests || exit 1
 rm assembled_tests/*.dump
 rm assembled_tests/*.commit
 rm assembled_tests/*.kanata

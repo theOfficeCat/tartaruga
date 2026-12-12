@@ -53,9 +53,11 @@ module dmem_wrapper
                 we_pipe[i] <= we_pipe[i-1];
                 data_wr_pipe[i] <= data_wr_pipe[i-1];
 
-                rsp_valid_pipe[i] <= rsp_valid_pipe[i-1];
-                rsp_mem_addr_pipe[i] <= rsp_mem_addr_pipe[i-1];
-                data_pipe[i] <= data_pipe[i-1];
+                if (i != LAT-1 || !rsp_valid_o || rsp_ready_i) begin
+                    rsp_valid_pipe[i] <= rsp_valid_pipe[i-1];
+                    rsp_mem_addr_pipe[i] <= rsp_mem_addr_pipe[i-1];
+                    data_pipe[i] <= data_pipe[i-1];
+                end
             end
 
             // Load new request

@@ -127,7 +127,7 @@ module store_buffer
         for (int offset = 1; offset <= STORE_BUFFER_SIZE; offset++) begin
             store_buffer_idx_t i;
             i = store_buffer_idx_t'((int'(tail_ptr_q) + STORE_BUFFER_SIZE - offset) % STORE_BUFFER_SIZE);
-            if (store_buffer_q[i].valid && !store_buffer_q[i].discarded &&
+            if (load_i && store_buffer_q[i].valid && !store_buffer_q[i].discarded &&
                 (store_buffer_q[i].addr == addr_i)) begin
                 data_rd_o = store_buffer_q[i].data;
                 bypass_o = 1'b1;

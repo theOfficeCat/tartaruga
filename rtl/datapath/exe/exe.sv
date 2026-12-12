@@ -3,6 +3,7 @@ module exe
 (
     input logic clk_i,
     input logic rstn_i,
+    input logic stall_i,
     input decode_to_exe_t decode_to_exe_i,
     input reg_addr_t rs1_decoded,
     input reg_addr_t rs2_decoded,
@@ -19,7 +20,7 @@ module exe
             for (int i = 0; i < MAX_EXE_STAGES; ++i) begin
                 exe_pipe_q[i] <= NOP_INSTR;
             end
-        end else begin
+        end else if (!stall_i) begin
             for (int i = 0; i < MAX_EXE_STAGES; ++i) begin
                 exe_pipe_q[i] <= exe_pipe_d[i];
             end
@@ -63,6 +64,7 @@ module exe
     mul mul_inst(
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .stall_i(stall_i),
         .data_rs1_i(alu_data_rs1),
         .data_rs2_i(alu_data_rs2),
         .data_rd_o(res_mul)

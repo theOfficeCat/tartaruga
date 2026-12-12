@@ -226,6 +226,7 @@ module datapath
     exe exe_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .stall_i(stall_from_mem),
         .decode_to_exe_i(decode_to_exe_q),
         .rs1_decoded(decode_to_exe_d.instr.addr_rs1),
         .rs2_decoded(decode_to_exe_d.instr.addr_rs2),

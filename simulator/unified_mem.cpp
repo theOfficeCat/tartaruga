@@ -8,6 +8,10 @@
 
 static uint32_t mem[1024*1024*256]; // 1 GiB, zero-initialized at startup.
 
+std::size_t memory_size() {
+    return sizeof(mem);
+}
+
 extern "C" int read_mem(int addr) {
     int index = (addr >> 2);
 

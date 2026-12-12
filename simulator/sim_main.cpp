@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iostream>
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 extern "C" bool load_data(const char* path);
@@ -42,16 +43,20 @@ int main(int argc, char **argv) {
 
     Verilated::traceEverOn(true); // activa trazas globales antes del eval
 
-    Vtop *top = new Vtop;
-    VerilatedFstC* tfp = nullptr;
+    auto top = std::make_unique<Vtop>();
+    std::unique_ptr<VerilatedFstC> tfp;
 
     const char* env_trace = std::getenv("GEN_TRACE");
     bool gen_trace = (env_trace && std::string(env_trace) == "1");
 
     if (gen_trace) {
-        tfp = new VerilatedFstC;
-        top->trace(tfp, 99);   // profundidad alta
+        tfp = std::make_unique<VerilatedFstC>();
+        top->trace(tfp.get(), 99);   // profundidad alta
         tfp->open("trace.fst");
+        if (!tfp->isOpen()) {
+            std::cerr << "Could not open waveform trace: trace.fst\n";
+            return EXIT_FAILURE;
+        }
         std::cout << "[sim] Trazas FST habilitadas (trace.fst)\n";
     }
 
@@ -120,12 +125,9 @@ int main(int argc, char **argv) {
     const bool memory_dump_written = write_mem_dump("memory_dump.txt");
 
     // Cierra traza y limpia
-    if (gen_trace) {
+    if (gen_trace)
         tfp->close();
-        delete tfp;
-    }
     top->final();
-    delete top;
 
     const bool commit_written = close_commit();
     if (!commit_written)

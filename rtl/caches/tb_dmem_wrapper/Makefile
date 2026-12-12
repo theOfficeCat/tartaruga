@@ -28,7 +28,7 @@ $(EXE): $(SV_SRCS)
 	$(VERILATOR) $(VERILATOR_FLAGS) --Mdir "$(OBJ_DIR)" $(SV_SRCS)
 
 run: $(EXE)
-	./$(EXE)
+	"$(abspath $(EXE))"
 
 clean:
 	rm -rf -- "$(OBJ_DIR)"

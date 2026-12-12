@@ -436,7 +436,9 @@ module decoder
             instr_decoded_o.addr_rs1 = '0;
         end
 
-        if ((instr_decoded_o.rs2_or_imm == IMM && instr_decoded_o.jump_kind == BNONE && instr_decoded_o.store_to_mem == 1'b0) || instr_i.rtype.opcode == OP_JAL) begin
+        if (instr_decoded_o.rs2_or_imm == IMM &&
+            !instr_decoded_o.store_to_mem &&
+            (instr_decoded_o.jump_kind == BNONE || instr_decoded_o.jump_kind == JUMP)) begin
             instr_decoded_o.addr_rs2 = '0;
         end
     end

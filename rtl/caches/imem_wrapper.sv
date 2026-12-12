@@ -110,7 +110,7 @@ module imem_wrapper
             end
 
             req_addr_pipe[0] <= pc_i;
-            req_valid_pipe[0] <= req_valid_i;
+            req_valid_pipe[0] <= req_valid_i && req_ready_o;
         end
     end
 

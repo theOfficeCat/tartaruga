@@ -6,6 +6,7 @@
 #include <cstring>
 
 extern "C" void write_mem(int addr, int data);
+extern "C" int read_mem(int addr);
 
 template <typename Elf_Ehdr, typename Elf_Shdr>
 void extract_sections(std::ifstream &elf)
@@ -29,7 +30,7 @@ void extract_sections(std::ifstream &elf)
     {
         const Elf_Shdr &sh = shdrs[i];
 
-        if (sh.sh_type == SHT_NOBITS || sh.sh_size == 0)
+        if (sh.sh_type != SHT_PROGBITS || !(sh.sh_flags & SHF_ALLOC) || sh.sh_size == 0)
             continue;
 
         const char *name = &shstrtab[sh.sh_name];
@@ -47,24 +48,18 @@ void extract_sections(std::ifstream &elf)
 
         std::cout << "Cargando sección " << name << " en memoria...\n";
 
-        if (std::string(name) == ".text" || std::string(name) == ".data")
+        for (size_t offset = 0; offset < data.size();)
         {
-            uint32_t addr = sh.sh_addr;
-            uint32_t data_to_mem = 0;
-            for (size_t offset = 0; offset < sh.sh_size; offset += 4)
-            {
-                std::memcpy(&data_to_mem, &data[offset], 4);
-                write_mem(addr, data_to_mem);
-                addr += 4;
-            }
-
-            if (sh.sh_size % 4 != 0)
-            {
-                uint32_t last_data = 0;
-                size_t remaining = sh.sh_size % 4;
-                std::memcpy(&last_data, &data[sh.sh_size - remaining], remaining);
-                write_mem(addr, last_data);
-            }
+            const uint32_t addr = sh.sh_addr + offset;
+            const uint32_t word_addr = addr & ~3u;
+            const size_t byte_offset = addr - word_addr;
+            const size_t remaining = data.size() - offset;
+            const size_t word_space = sizeof(uint32_t) - byte_offset;
+            const size_t count = remaining < word_space ? remaining : word_space;
+            uint32_t word = count == sizeof(word) ? 0 : read_mem(word_addr);
+            std::memcpy(reinterpret_cast<char *>(&word) + byte_offset, &data[offset], count);
+            write_mem(word_addr, word);
+            offset += count;
         }
 
 

@@ -24,8 +24,8 @@ module decoder
         instr_decoded_o.rob_idx = rob_idx_i;
         instr_decoded_o.kanata_id = id_decode_i;
 
-        case (instr_i.rtype.opcode)
-            OP_ALU_I: begin
+        casez ({instr_i.rtype.opcode, instr_i.rtype.func3})
+            {OP_ALU_I, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -114,7 +114,7 @@ module decoder
                 endcase
             end
 
-            OP_ALU: begin
+            {OP_ALU, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = RS2;
@@ -319,7 +319,7 @@ module decoder
                 endcase
             end
 
-            OP_LUI: begin
+            {OP_LUI, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -331,7 +331,7 @@ module decoder
                 instr_decoded_o.addr_rs1 = '0; // Hardcoded to x0 which is hardwired to 0
             end
 
-            OP_AUIPC: begin
+            {OP_AUIPC, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = PC;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -341,7 +341,7 @@ module decoder
                 instr_decoded_o.jump_kind = BNONE;
             end
 
-            OP_LW: begin
+            {OP_LW, F3_WORD}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -350,7 +350,7 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = BNONE;
             end
-            OP_SW: begin
+            {OP_SW, F3_WORD}: begin
                 instr_decoded_o.write_enable = 1'b0;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -359,7 +359,7 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b1;
                 instr_decoded_o.jump_kind = BNONE;
             end
-            OP_BRANCH: begin
+            {OP_BRANCH, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b0;
                 instr_decoded_o.rs1_or_pc = PC;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -395,7 +395,7 @@ module decoder
                     end
                 endcase
             end
-            OP_JAL: begin
+            {OP_JAL, 3'b???}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = PC;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -404,7 +404,7 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = JUMP;
             end
-            OP_JALR: begin
+            {OP_JALR, F3_JALR}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;

@@ -13,6 +13,9 @@ package riscv_pkg;
         OP_JALR    = 7'b1100111
     } opcode_t;
 
+    localparam logic [2:0] F3_WORD = 3'b010;
+    localparam logic [2:0] F3_JALR = 3'b000;
+
     typedef enum logic [2:0] {
         F3_ADD_SUB = 3'b000,
         F3_SLL     = 3'b001,

@@ -4,18 +4,11 @@
 #include <iomanip>
 #include <string>
 #include <cstdint>
-#include <cstring>
 
 
-static uint32_t mem[1024*1024*256]; // 1MiB memory
-static bool mem_initialized = false;
+static uint32_t mem[1024*1024*256]; // 1 GiB, zero-initialized at startup.
 
 extern "C" int read_mem(int addr) {
-    if (!mem_initialized) {
-        std::memset(mem, 0, sizeof(mem));
-        mem_initialized = true;
-    }
-
     int index = (addr >> 2);
 
     //std::cout << "[DPI] read_mem called with addr: 0x"
@@ -31,11 +24,6 @@ extern "C" int read_mem(int addr) {
 }
 
 extern "C" void write_mem(int addr, int data) {
-    if (!mem_initialized) {
-        std::memset(mem, 0, sizeof(mem));
-        mem_initialized = true;
-    }
-
     int index = (addr >> 2);
 
     std::cout << "[DPI] write_mem called with addr: 0x"

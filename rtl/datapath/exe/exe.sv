@@ -83,5 +83,8 @@ module exe
     assign exe_to_mem_o.instr = exe_pipe_d[MAX_EXE_STAGES-1].instr;
     assign exe_to_mem_o.valid = exe_pipe_d[MAX_EXE_STAGES-1].valid;
     assign exe_to_mem_o.data_rs2 = exe_pipe_d[MAX_EXE_STAGES-1].data_rs2;
-    assign exe_to_mem_o.result = (exe_pipe_d[MAX_EXE_STAGES-1].instr.is_mul == 1'b1) ? res_mul : res_alu;
+    logic indirect_jump;
+    assign indirect_jump = exe_to_mem_o.instr.jump_kind == JUMP && exe_to_mem_o.instr.rs1_or_pc == RS1;
+    assign exe_to_mem_o.result = exe_to_mem_o.instr.is_mul ? res_mul :
+                                 indirect_jump ? {res_alu[31:1], 1'b0} : res_alu;
 endmodule

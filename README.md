@@ -45,9 +45,18 @@ Subset muy subsetero de RV32I
 - LW
 - SW
 
-## Tratamiento de instruccion ilegal
+## Excepciones y registros de control
 
-Por ahora sera una NOP
+El core arranca en modo máquina. Implementa las seis instrucciones Zicsr,
+`MRET`, `ECALL`, `EBREAK` y `WFI` (sin espera). Las excepciones síncronas se
+toman en orden: `mepc`, `mcause` y `mtval` registran la excepción, y el
+procesador salta a `mtvec` en modo directo. La instrucción que falla no
+escribe en el banco de registros ni en memoria.
+
+Los CSR con estado son `mstatus` (MIE/MPIE), `mtvec`, `mscratch`, `mepc`,
+`mcause` y `mtval`. `misa`, `mstatush`, `mie`, `mip` y los CSR de
+identificación exponen valores fijos. No hay interrupciones, otros modos de
+privilegio, contadores ni PMP.
 
 ## Ejecutar cosas
 
@@ -92,16 +101,17 @@ make all
 cd riscv-arch-test
 mise trust
 mise exec -- uv sync --locked
-make testgen EXTENSIONS=I,Zmmul
-mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul
+make testgen EXTENSIONS=I,Zmmul,Zicsr
+mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul,Zicsr,Tartaruga
 mise exec -- uv run python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" work/tartaruga/elfs --timeout 30
 ```
 
 ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF
 autocomprobables en el simulador RTL. La configuración prueba el subconjunto
-implementado: excluye las pruebas privilegiadas, `FENCE`, los accesos de byte y
-media palabra y las variantes `MULH`, `MULHSU` y `MULHU`. El resumen se guarda
-en `riscv-arch-test/work/tartaruga/summary.log`.
+implementado. Incluye seis pruebas Zicsr y dos pruebas propias de modo máquina
+para los CSR, las excepciones y `MRET`. Excluye la batería privilegiada genérica,
+`FENCE`, los accesos de byte y media palabra y las variantes `MULH`, `MULHSU`
+y `MULHU`. El resumen se guarda en `riscv-arch-test/work/tartaruga/summary.log`.
 
 ## Cosas pendientes de hacer
 

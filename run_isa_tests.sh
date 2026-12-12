@@ -49,14 +49,11 @@ echo "Total failed tests: $total_failed"
 if [ "$total_failed" -gt 0 ]; then
     echo "Failed test list:"
     for f in "${failed_tests[@]}"; do
-        if (echo $f | grep -Eq "lw"); then
-            echo "  - $f (data segment unsupported when loading binaries on runtime)"
-	    ((total_failed--))
-        else
-            echo "  - $f"
-        fi
+        echo "  - $f"
     done
 fi
 echo "==============================="
 
-exit $total_failed
+if [ "$total_failed" -gt 0 ]; then
+    exit 1
+fi

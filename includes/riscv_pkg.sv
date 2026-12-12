@@ -14,7 +14,11 @@ package riscv_pkg;
         OP_SYSTEM  = 7'b1110011
     } opcode_t;
 
+    localparam logic [2:0] F3_BYTE = 3'b000;
+    localparam logic [2:0] F3_HALF = 3'b001;
     localparam logic [2:0] F3_WORD = 3'b010;
+    localparam logic [2:0] F3_BYTE_U = 3'b100;
+    localparam logic [2:0] F3_HALF_U = 3'b101;
     localparam logic [2:0] F3_JALR = 3'b000;
 
     typedef enum logic [2:0] {

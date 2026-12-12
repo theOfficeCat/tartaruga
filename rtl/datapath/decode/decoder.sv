@@ -41,6 +41,8 @@ module decoder
         instr_decoded_o.alu_op = ADD;
         instr_decoded_o.wb_origin = ALU;
         instr_decoded_o.store_to_mem = 1'b0;
+        instr_decoded_o.mem_size = MEM_WORD;
+        instr_decoded_o.load_unsigned = 1'b0;
         instr_decoded_o.jump_kind = BNONE;
 
         illegal_instr = 1'b0;
@@ -231,7 +233,8 @@ module decoder
                 instr_decoded_o.jump_kind = BNONE;
             end
 
-            {OP_LW, F3_WORD}: begin
+            {OP_LW, F3_BYTE}, {OP_LW, F3_HALF}, {OP_LW, F3_WORD},
+            {OP_LW, F3_BYTE_U}, {OP_LW, F3_HALF_U}: begin
                 instr_decoded_o.write_enable = 1'b1;
                 instr_decoded_o.rs1_or_pc = RS1;
                 instr_decoded_o.rs2_or_imm = IMM;
@@ -239,6 +242,13 @@ module decoder
                 instr_decoded_o.wb_origin = MEM;
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = BNONE;
+                case (instr_i.itype.func3)
+                    F3_BYTE, F3_BYTE_U: instr_decoded_o.mem_size = MEM_BYTE;
+                    F3_HALF, F3_HALF_U: instr_decoded_o.mem_size = MEM_HALF;
+                    default: instr_decoded_o.mem_size = MEM_WORD;
+                endcase
+                instr_decoded_o.load_unsigned = instr_i.itype.func3 == F3_BYTE_U ||
+                                                instr_i.itype.func3 == F3_HALF_U;
             end
             {OP_SW, F3_WORD}: begin
                 instr_decoded_o.write_enable = 1'b0;

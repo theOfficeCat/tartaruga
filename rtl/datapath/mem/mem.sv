@@ -31,7 +31,9 @@ module mem
     logic is_load, is_store, load_instr, store_instr, data_misaligned, data_unmapped;
     assign load_instr = exe_to_mem_i.instr.wb_origin == MEM;
     assign store_instr = exe_to_mem_i.instr.store_to_mem;
-    assign data_misaligned = exe_to_mem_i.result[1:0] != 2'b00;
+    assign data_misaligned = (exe_to_mem_i.instr.mem_size == MEM_WORD &&
+                              exe_to_mem_i.result[1:0] != 2'b00) ||
+                             (exe_to_mem_i.instr.mem_size == MEM_HALF && exe_to_mem_i.result[0]);
     assign data_unmapped = exe_to_mem_i.result >= RAM_LIMIT &&
                            !(store_instr && (exe_to_mem_i.result == EXIT_ADDR ||
                                              exe_to_mem_i.result == OUTPUT_ADDR));
@@ -39,7 +41,8 @@ module mem
     assign is_store = store_instr && exe_to_mem_i.valid && !mem_to_wb_o.instr.xcpt;
 
     bus32_t dcache_addr;
-    //assign dcache_addr = exe_to_mem_i.result;
+    bus32_t word_addr;
+    assign word_addr = {exe_to_mem_i.result[31:2], 2'b00};
 
     bus32_t dcache_wr_data;
     //assign dcache_wr_data = exe_to_mem_i.data_rs2;
@@ -65,13 +68,13 @@ module mem
     logic is_collision;
     assign is_collision = is_load && mem_we && !bypass_from_sb;
 
-    assign dcache_addr = mem_we ? sb_out_addr : exe_to_mem_i.result;
+    assign dcache_addr = mem_we ? sb_out_addr : word_addr;
 
     store_buffer store_buffer_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .data_i(exe_to_mem_i.data_rs2),
-        .addr_i(exe_to_mem_i.result),
+        .addr_i(word_addr),
         .load_i(is_load),
         .bypass_o(bypass_from_sb),
         .data_rd_o(data_from_sb),
@@ -184,18 +187,26 @@ module mem
 
     assign stall_o = (is_load && !valid_load) || (is_store && !sb_ready);
 
+    bus32_t load_word;
+    logic [15:0] load_half;
+    logic [7:0] load_byte;
+    assign load_word = valid_load_bypass ? data_from_sb : dcache_data_rd;
+    assign load_half = load_word[16 * exe_to_mem_i.result[1] +: 16];
+    assign load_byte = load_half[8 * exe_to_mem_i.result[0] +: 8];
+
     always_comb begin
         case (exe_to_mem_i.instr.wb_origin)
             ALU: begin
                 mem_to_wb_o.result = exe_to_mem_i.result;
             end
             MEM: begin
-                if (valid_load_bypass) begin
-                    mem_to_wb_o.result = data_from_sb;
-                end
-                else begin
-                    mem_to_wb_o.result = dcache_data_rd;
-                end
+                case (exe_to_mem_i.instr.mem_size)
+                    MEM_BYTE: mem_to_wb_o.result =
+                        {{24{!exe_to_mem_i.instr.load_unsigned && load_byte[7]}}, load_byte};
+                    MEM_HALF: mem_to_wb_o.result =
+                        {{16{!exe_to_mem_i.instr.load_unsigned && load_half[15]}}, load_half};
+                    default: mem_to_wb_o.result = load_word;
+                endcase
             end
             PC_4: begin
                 mem_to_wb_o.result = exe_to_mem_i.instr.pc + 4;

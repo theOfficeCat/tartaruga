@@ -31,7 +31,7 @@ all: $(EXEC)
 $(EXEC): $(FILELIST) $(SRCS) $(SIM_MAIN)
 	@echo "=== Verilating: top=$(TOP), build_dir=$(BUILD_DIR) ==="
 	@mkdir -p $(BUILD_DIR)
-	$(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build
+	$(VERILATOR) $(VERILATOR_FLAGS) -CFLAGS "$(CXXFLAGS)" -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build
 	@# el flag --build compila y enlaza automáticamente en la mayoría de versiones
 	@# si tu versión de verilator no soporta --build, puedes usar:
 	@# $(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
@@ -41,7 +41,7 @@ $(EXEC): $(FILELIST) $(SRCS) $(SIM_MAIN)
 # Forzar solo la generación de la capa verilator (sin compilar) -- útil para depurar
 verilate: $(FILELIST)
 	@mkdir -p $(BUILD_DIR)
-	$(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
+	$(VERILATOR) $(VERILATOR_FLAGS) -CFLAGS "$(CXXFLAGS)" -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
 	@echo "Verilated sources are in $(BUILD_DIR)"
 
 # Ejecutar la simulación (asume que el ejecutable se creó)
@@ -67,4 +67,4 @@ clean:
 	@echo "Clean done."
 
 # Si quieres pasar banderas extra al compilador, úsalo así:
-#   make CXXFLAGS="-g -O0 -DDEBUG" run
+#   make -B CXXFLAGS="-g -DDEBUG" all

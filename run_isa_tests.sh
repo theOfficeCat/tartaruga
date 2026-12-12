@@ -15,6 +15,10 @@ for suite in rv32ui rv32um; do
     fi
 done
 
+launcher="$PWD/run_tartaruga.sh"
+run_dir=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$run_dir"' EXIT
+
 unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
 
 failed_tests=()  # array para guardar los fallidos
@@ -34,9 +38,11 @@ do
 
     if [ $supported -eq 1 ]; then
         total_run=$((total_run + 1))
-        tmp_file=$(mktemp)
+        test_name=${test##*/}
+        ln -s -- "$PWD/$test" "$run_dir/$test_name" || exit 1
+        tmp_file="$run_dir/simulator.log"
         run_status=0
-        timeout --kill-after=1s "$test_timeout" ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null ||
+        (cd -- "$run_dir" && timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> /dev/null ||
             run_status=$?
         if [ "$run_status" -eq 0 ] && grep -q "^Execution succeeded$" "$tmp_file"; then
             echo "✅ test $test succeeded"
@@ -48,7 +54,6 @@ do
             failed_tests+=("$test")
         fi
 
-        rm -f "$tmp_file"
     fi
 done
 

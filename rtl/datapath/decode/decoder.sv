@@ -34,6 +34,8 @@ module decoder
         instr_decoded_o.mtval = pc_i;
         instr_decoded_o.is_csr = 1'b0;
         instr_decoded_o.mret = 1'b0;
+        instr_decoded_o.is_fence = 1'b0;
+        instr_decoded_o.is_fence_i = 1'b0;
 
         instr_decoded_o.write_enable = 1'b0;
         instr_decoded_o.rs1_or_pc = RS1;
@@ -302,6 +304,12 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = JUMP;
             end
+            {OP_MISC_MEM, F3_FENCE}, {OP_MISC_MEM, F3_FENCE_I}: begin
+                instr_decoded_o.addr_rs1 = '0;
+                instr_decoded_o.addr_rs2 = '0;
+                instr_decoded_o.is_fence = 1'b1;
+                instr_decoded_o.is_fence_i = instr_i.itype.func3 == F3_FENCE_I;
+            end
             {OP_SYSTEM, F3_CSRRW}, {OP_SYSTEM, F3_CSRRS}, {OP_SYSTEM, F3_CSRRC},
             {OP_SYSTEM, F3_CSRRWI}, {OP_SYSTEM, F3_CSRRSI}, {OP_SYSTEM, F3_CSRRCI}: begin
                 instr_decoded_o.is_csr = 1'b1;
@@ -357,6 +365,8 @@ module decoder
             instr_decoded_o.wb_origin = ALU;
             instr_decoded_o.is_csr = 1'b0;
             instr_decoded_o.mret = 1'b0;
+            instr_decoded_o.is_fence = 1'b0;
+            instr_decoded_o.is_fence_i = 1'b0;
             instr_decoded_o.is_mul = 1'b0;
             instr_decoded_o.exe_stages = 3'b1;
             instr_decoded_o.jump_kind = BNONE;

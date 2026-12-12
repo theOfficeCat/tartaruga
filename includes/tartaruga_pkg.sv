@@ -157,7 +157,7 @@ package tartaruga_pkg;
         reg_addr_t addr_rd;
         logic write_enable;
         logic store_to_mem;
-        logic is_csr;
+        logic serializing;
         logic we_csr;
         bus32_t csr_write_data;
         bus32_t result;
@@ -223,6 +223,8 @@ package tartaruga_pkg;
 
         logic is_csr;
         logic mret;
+        logic is_fence;
+        logic is_fence_i;
     } instr_data_t;
 
     typedef struct packed {
@@ -282,7 +284,9 @@ package tartaruga_pkg;
             xcpt_code:     XCPT_ILLEGAL_INSTR,
             mtval:         '0,
             is_csr:        1'b0,
-            mret:          1'b0
+            mret:          1'b0,
+            is_fence:      1'b0,
+            is_fence_i:    1'b0
         },
         valid:     1'b0,
         data_rs1:  '0,

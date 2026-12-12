@@ -61,9 +61,9 @@ jobs:
       - name: Generate and compile ACT4 tests
         working-directory: riscv-arch-test
         run: |
-          uv run --locked testgen testplans -o tests --jobs "$(nproc)" --extensions I,Zmmul,Zicsr
+          uv run --locked testgen testplans -o tests --jobs "$(nproc)" --extensions I,Zmmul,Zicsr,Zifencei
           uv run --locked act config/cores/tartaruga/test_config.yaml \
-            -e I,Zmmul,Zicsr,Tartaruga -j "$(nproc)"
+            -e I,Zmmul,Zicsr,Zifencei,Tartaruga -j "$(nproc)"
 
       - name: Run ACT4 on Tartaruga
         working-directory: riscv-arch-test

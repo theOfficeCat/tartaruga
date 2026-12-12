@@ -19,6 +19,7 @@ module store_buffer
     output bus32_t                      addr_o,
     output bus32_t                      data_wr_o,
     output byte_mask_t                  byte_mask_wr_o,
+    output logic                        empty_o,
 
     output store_buffer_idx_t           store_buffer_idx_o,
 
@@ -122,7 +123,8 @@ module store_buffer
         end
     end
 
-    assign req_ready_o = !((tail_ptr_q == head_ptr_q) && store_buffer_q[head_ptr_q].valid);
+    assign empty_o = !store_buffer_q[head_ptr_q].valid;
+    assign req_ready_o = (tail_ptr_q != head_ptr_q) || empty_o;
     assign store_buffer_idx_o = tail_ptr_q;
 
     always_comb begin

@@ -25,8 +25,9 @@ VERILATOR_FLAGS := \
 
 all: run
 
-$(EXE): $(SV_SRCS)
+$(EXE): Makefile $(SV_SRCS)
 	$(VERILATOR) $(VERILATOR_FLAGS) --Mdir "$(OBJ_DIR)" $(SV_SRCS)
+	@test -x "$(EXE)" && touch "$(EXE)"
 
 run: $(EXE)
 	"$(abspath $(EXE))"

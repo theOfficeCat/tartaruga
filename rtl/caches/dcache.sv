@@ -59,7 +59,8 @@ module dcache
         end
     end
 
-    assign ready_o = (state == IDLE && (!valid_i || (hit && !we_i))) ||
+    assign ready_o = (state == IDLE && (!valid_i ||
+                      (hit && (!we_i || (mem_req_ready_i && mem_rsp_valid_i))))) ||
                      (state == WAIT_WRITE && mem_rsp_valid_i);
 
     typedef enum logic [1:0] {
@@ -79,12 +80,12 @@ module dcache
                 if (valid_i && !hit) begin
                     next_state = MISS;
                 end else if (valid_i && hit && we_i && mem_req_ready_i) begin
-                    next_state = WAIT_WRITE;
+                    next_state = mem_rsp_valid_i ? IDLE : WAIT_WRITE;
                 end
             end
             MISS: begin
                 if (mem_req_ready_i) begin
-                    next_state = WAIT_FILL;
+                    next_state = mem_rsp_valid_i ? IDLE : WAIT_FILL;
                 end
             end
             WAIT_FILL, WAIT_WRITE: begin
@@ -161,7 +162,7 @@ module dcache
             if (state == IDLE && valid_i && !hit) begin
                 miss_addr <= line_aligned_addr;
             end
-            if (state == WAIT_FILL && mem_rsp_valid_i) begin
+            if (mem_rsp_valid_i && (state == WAIT_FILL || (state == MISS && mem_req_ready_i))) begin
                 cache_mem[rsp_index].data <= mem_data_line_i;
                 cache_mem[rsp_index].tag <= rsp_tag;
                 cache_mem[rsp_index].valid <= 1'b1;

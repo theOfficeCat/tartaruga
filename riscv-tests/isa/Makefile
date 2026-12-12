@@ -58,11 +58,7 @@ $(1): $$($(1)_tests_dump)
 
 .PHONY: $(1)
 
-COMPILER_SUPPORTS_$(1) := $$(shell $$(RISCV_GCC) $(2) -c -x c /dev/null -o /dev/null 2> /dev/null; echo $$$$?)
-
-ifeq ($$(COMPILER_SUPPORTS_$(1)),0)
 tests += $$($(1)_tests)
-endif
 
 endef
 

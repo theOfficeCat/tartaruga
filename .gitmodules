@@ -1,0 +1,4 @@
+[submodule "riscv-arch-test"]
+	path = riscv-arch-test
+	url = https://gitlab.bsc.es/rgilaber/riscv-arch-test.git
+	branch = tartaruga-act4

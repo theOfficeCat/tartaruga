@@ -46,6 +46,7 @@ module dcache
     assign word_offset = addr_i[WORD_SEL_BITS+1:2];
 
     bus32_t line_aligned_addr;
+    bus32_t miss_addr;
     assign line_aligned_addr = {addr_i[31:OFFSET_BITS], {OFFSET_BITS{1'b0}}};
 
     logic hit;
@@ -125,19 +126,12 @@ module dcache
                     mem_we_o = 1'b1;
                     mem_data_wr_o = cache_mem[index].data;
                     mem_data_wr_o[32*word_offset +: 32] = data_wr_i;
-                    mem_addr_o = {addr_i[31:OFFSET_BITS], {OFFSET_BITS{1'b0}}};
+                    mem_addr_o = line_aligned_addr;
                 end
             end
             MISS: begin
-                if(mem_req_ready_i) begin
-                    mem_req_valid_o = 1'b1;
-                    mem_addr_o = {addr_i[31:OFFSET_BITS], {OFFSET_BITS{1'b0}}};
-                    mem_we_o = 1'b0;
-                end else begin
-                    mem_req_valid_o = 1'b0;
-                    mem_addr_o = '0;
-                    mem_we_o = 1'b0;
-                end
+                mem_req_valid_o = 1'b1;
+                mem_addr_o = miss_addr;
             end
             default: begin
                 data_rd_o = '0;
@@ -154,6 +148,7 @@ module dcache
     always_ff @(posedge clk_i or negedge rstn_i) begin
         if (!rstn_i) begin
             state <= IDLE;
+            miss_addr <= '0;
 
             for (int i = 0; i < NUM_SETS; ++i) begin
                     cache_mem[i].valid <= 1'b0;
@@ -163,6 +158,9 @@ module dcache
 
         end else begin
             state <= next_state;
+            if (state == IDLE && valid_i && !hit) begin
+                miss_addr <= line_aligned_addr;
+            end
             if (state == WAIT_FILL && mem_rsp_valid_i) begin
                 cache_mem[rsp_index].data <= mem_data_line_i;
                 cache_mem[rsp_index].tag <= rsp_tag;

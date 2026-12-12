@@ -59,8 +59,8 @@ make all
 
 ### Ejecutar binarios
 
-Compila el programa como un ELF de RV32 con el código en la dirección `0`.
-El simulador empieza a ejecutar en esa dirección. Por ejemplo:
+Compila el programa como un ELF de RV32. El simulador empieza a ejecutar
+en la dirección de entrada del ELF. Por ejemplo, con el código en la dirección `0`:
 
 ```sh
 riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -Wl,-Ttext=0 test.S -o test.elf

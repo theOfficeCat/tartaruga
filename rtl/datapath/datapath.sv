@@ -31,6 +31,7 @@ module datapath
 (
     input logic clk_i,
     input logic rstn_i,
+    input bus32_t reset_pc_i,
     output logic commit_valid_o,
     output logic execution_succeeded_o
 );
@@ -64,6 +65,7 @@ module datapath
     fetch fetch_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .reset_pc_i(reset_pc_i),
         .taken_branch_i(commit_branch_taken),
         .new_pc_i(commit_new_pc),
         .stall_i(stall_fetch),

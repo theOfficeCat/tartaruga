@@ -42,7 +42,7 @@ static bool load_segment(std::ifstream &elf, const Elf32_Phdr &segment)
     return true;
 }
 
-bool load_elf(const char *path)
+bool load_elf(const char *path, uint32_t &entry)
 {
     std::ifstream elf(path, std::ios::binary | std::ios::ate);
     if (!elf) {
@@ -69,6 +69,11 @@ bool load_elf(const char *path)
     if (ident[EI_CLASS] != ELFCLASS32 || ident[EI_DATA] != ELFDATA2LSB ||
         header.e_machine != EM_RISCV || header.e_type != ET_EXEC) {
         std::cerr << "Expected a little-endian RV32 ELF executable\n";
+        return false;
+    }
+
+    if (header.e_entry % 4 != 0 || header.e_entry >= memory_size()) {
+        std::cerr << "ELF entry is not a word-aligned address in guest RAM\n";
         return false;
     }
 
@@ -105,7 +110,10 @@ bool load_elf(const char *path)
             return false;
     }
 
-    if (!has_load_segment)
+    if (!has_load_segment) {
         std::cerr << "ELF has no loadable segments\n";
-    return has_load_segment;
+        return false;
+    }
+    entry = header.e_entry;
+    return true;
 }

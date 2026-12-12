@@ -1,6 +1,7 @@
 #include "Vtop.h"
 #include "verilated.h"
 #include "verilated_fst_c.h"
+#include <cstdint>
 #include <iostream>
 #include <cstdlib>
 #include <string>
@@ -12,7 +13,7 @@ extern "C" void close_commit();
 extern "C" void init_kanata(std::string path);
 extern "C" void close_kanata();
 
-extern bool load_elf(const char *path);
+extern bool load_elf(const char *path, uint32_t &entry);
 extern void write_mem_dump(const char* path);
 
 vluint64_t main_time = 0;
@@ -29,7 +30,8 @@ int main(int argc, char **argv) {
     std::cerr << argv[1] << std::endl;
 
     //load_data(argv[1]);
-    if (!load_elf(argv[1])) {
+    uint32_t entry;
+    if (!load_elf(argv[1], entry)) {
         std::cerr << "Failed to load ELF file: " << argv[1] << std::endl;
         return 1;
     }
@@ -53,6 +55,7 @@ int main(int argc, char **argv) {
 
     // Inicializa señales
     top->clk_i   = 0;
+    top->reset_pc_i = entry;
     top->rstn_i = 0; // suponiendo reset activo bajo
 
     // Ciclos de reset

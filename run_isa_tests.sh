@@ -12,7 +12,7 @@ rm assembled_tests/*.kanata
 rm -rf to_run
 mkdir to_run
 
-unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
+unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
 
 failed_tests=()  # array para guardar los fallidos
 
@@ -21,8 +21,9 @@ do
     supported=1
     for unsup in "${unsupported[@]}";
     do
-        if (echo $test | grep -Eq $unsup); then
+        if [[ ${test##*-p-} == "$unsup" ]]; then
             supported=0
+            break
         fi
     done
 

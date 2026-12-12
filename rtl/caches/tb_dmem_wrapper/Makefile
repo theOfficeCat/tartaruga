@@ -31,6 +31,7 @@ run: $(EXE)
 	./$(EXE)
 
 clean:
-	rm -rf $(OBJ_DIR) *.vcd
+	rm -rf -- "$(OBJ_DIR)"
+	rm -f -- wave.fst
 
 .PHONY: all run clean

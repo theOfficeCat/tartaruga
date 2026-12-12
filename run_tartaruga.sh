@@ -5,8 +5,8 @@ if [ $# -eq 0 ]; then
     exit 1
 fi
 
-# Ruta al binario (ajústala según corresponda)
-BINARY="./obj_dir/Vtop"
+script_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
+BINARY="$script_dir/obj_dir/Vtop"
 
 # Ejecutar el binario con el argumento
 GEN_TRACE=1 "$BINARY" "$1"

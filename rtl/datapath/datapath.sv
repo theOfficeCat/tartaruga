@@ -205,6 +205,8 @@ module datapath
     always_ff @(negedge rstn_i, posedge clk_i) begin
         if (~rstn_i) begin
             decode_to_exe_q <= '0;
+        end else if (commit_branch_taken) begin
+            decode_to_exe_q <= NOP_INSTR;
         end else begin
             if (!stall) begin
                 //if (exe_to_mem_d.branch_taken == 1'b1) begin
@@ -226,6 +228,7 @@ module datapath
     exe exe_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .flush_i(commit_branch_taken),
         .stall_i(stall_from_mem),
         .decode_to_exe_i(decode_to_exe_q),
         .rs1_decoded(decode_to_exe_d.instr.addr_rs1),
@@ -235,7 +238,7 @@ module datapath
     );
 
     always_ff @(negedge rstn_i, posedge clk_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || commit_branch_taken) begin
             exe_to_mem_q <= '0;
         end else begin
             if (!stall_from_mem) begin
@@ -265,7 +268,7 @@ module datapath
     );
 
     always_ff @(negedge rstn_i, posedge clk_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || commit_branch_taken) begin
             mem_to_wb_q <= '0;
         end else begin
             mem_to_wb_q <= mem_to_wb_d;

@@ -3,6 +3,7 @@ module exe
 (
     input logic clk_i,
     input logic rstn_i,
+    input logic flush_i,
     input logic stall_i,
     input decode_to_exe_t decode_to_exe_i,
     input reg_addr_t rs1_decoded,
@@ -16,7 +17,7 @@ module exe
     decode_to_exe_t exe_pipe_d [MAX_EXE_STAGES - 1:0];
 
     always_ff @(posedge clk_i or negedge rstn_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || flush_i) begin
             for (int i = 0; i < MAX_EXE_STAGES; ++i) begin
                 exe_pipe_q[i] <= NOP_INSTR;
             end

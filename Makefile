@@ -63,6 +63,7 @@ show-files:
 clean:
 	@echo "Cleaning $(BUILD_DIR) and Verilator-generated files..."
 	-@rm -rf $(BUILD_DIR) obj_dir *.vcd *.dat *.log *.wdb csrc **/*.out **/*.program **/*.commit
+	@rm -f trace.fst memory_dump.txt
 	-@find . -name "*~" -delete
 	@echo "Clean done."
 

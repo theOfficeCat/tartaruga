@@ -44,6 +44,9 @@ module dmem_wrapper
                 req_addr_pipe[i] <= '0;
                 we_pipe[i] <= 1'b0;
                 data_wr_pipe[i] <= '0;
+                rsp_valid_pipe[i] <= 1'b0;
+                rsp_mem_addr_pipe[i] <= '0;
+                data_pipe[i] <= '0;
             end
         end else begin
             // Shift pipeline stages

@@ -37,8 +37,8 @@ module store_buffer
     store_buffer_entry_t store_buffer_q [STORE_BUFFER_SIZE-1:0];
     store_buffer_entry_t store_buffer_d [STORE_BUFFER_SIZE-1:0];
 
-    rob_idx_t head_ptr_q, head_ptr_d;
-    rob_idx_t tail_ptr_q, tail_ptr_d;
+    store_buffer_idx_t head_ptr_q, head_ptr_d;
+    store_buffer_idx_t tail_ptr_q, tail_ptr_d;
 
     // Sequential logic
     always_ff @(posedge clk_i or negedge rstn_i) begin
@@ -76,7 +76,7 @@ module store_buffer
                 committed  : 1'b0,
                 discarded  : 1'b0
             };
-            tail_ptr_d = (tail_ptr_q + 1) % STORE_BUFFER_SIZE;
+            tail_ptr_d = store_buffer_idx_t'((int'(tail_ptr_q) + 1) % STORE_BUFFER_SIZE);
         end
 
         // Send to dcache if head entry is committed and not discarded
@@ -87,14 +87,14 @@ module store_buffer
             // Mark entry as invalid when the dcache accepts it
             if (rsp_ready_i) begin
                 store_buffer_d[head_ptr_q].valid = 1'b0;
-                head_ptr_d = (head_ptr_q + 1) % STORE_BUFFER_SIZE;
+                head_ptr_d = store_buffer_idx_t'((int'(head_ptr_q) + 1) % STORE_BUFFER_SIZE);
             end else begin
                 head_ptr_d = head_ptr_q;
             end
         end else if (store_buffer_q[head_ptr_q].valid && store_buffer_q[head_ptr_q].discarded) begin
             // Discard the entry
             store_buffer_d[head_ptr_q].valid = 1'b0;
-            head_ptr_d = (head_ptr_q + 1) % STORE_BUFFER_SIZE;
+            head_ptr_d = store_buffer_idx_t'((int'(head_ptr_q) + 1) % STORE_BUFFER_SIZE);
             rsp_valid_o = 1'b0;
             addr_o = '0;
             data_wr_o = '0;

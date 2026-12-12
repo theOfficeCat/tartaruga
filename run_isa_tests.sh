@@ -20,6 +20,7 @@ done
 unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
 
 failed_tests=()  # array para guardar los fallidos
+total_run=0
 
 for test in assembled_tests/rv32u*-p-*;
 do
@@ -33,6 +34,7 @@ do
     done
 
     if [ $supported -eq 1 ]; then
+        total_run=$((total_run + 1))
         tmp_file=$(mktemp)
         if ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null &&
            grep -q "^Execution succeeded$" "$tmp_file"; then
@@ -45,6 +47,11 @@ do
         rm -f "$tmp_file"
     fi
 done
+
+if [ "$total_run" -eq 0 ]; then
+    echo "No supported ISA tests were selected" >&2
+    exit 1
+fi
 
 # Reporte final
 total_failed=${#failed_tests[@]}

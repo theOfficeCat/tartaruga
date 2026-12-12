@@ -20,7 +20,7 @@ start:
 	la t6, bss_end
 bss_clear:
 	sw x0, (t5)
-	addi t5, t5, 8
+	addi t5, t5, 4
 	bltu t5, t6, bss_clear
 
 	call main

@@ -8,7 +8,8 @@ SECTIONS {
 	}
 	.bss : ALIGN(4K) {
 		PROVIDE(bss_start = .);
-		*(.bss);
+		*(.bss .bss.* .sbss .sbss.*);
+		*(COMMON);
 		. += 4096;
 		PROVIDE(stack_top = .);
 		. += 4096;

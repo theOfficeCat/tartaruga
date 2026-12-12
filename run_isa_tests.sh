@@ -3,11 +3,19 @@
 rm -rf assembled_tests
 mkdir assembled_tests
 
-cp riscv-tests/isa/rv32ui-p* assembled_tests || exit 1
-cp riscv-tests/isa/rv32um-p* assembled_tests || exit 1
-rm assembled_tests/*.dump
-rm assembled_tests/*.commit
-rm assembled_tests/*.kanata
+for suite in rv32ui rv32um; do
+    test_files=()
+    for test in riscv-tests/isa/"$suite"-p-*; do
+        if [[ -f $test && ${test##*/} != *.* ]]; then
+            test_files+=("$test")
+        fi
+    done
+    if [ "${#test_files[@]}" -eq 0 ]; then
+        echo "No $suite test binaries found in riscv-tests/isa" >&2
+        exit 1
+    fi
+    cp "${test_files[@]}" assembled_tests || exit 1
+done
 
 unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
 

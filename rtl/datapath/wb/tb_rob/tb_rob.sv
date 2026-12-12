@@ -61,6 +61,10 @@ module tb_rob;
         .result_i(result_i),
         .new_pc_i(new_pc_i),
         .branch_taken_i(branch_taken_i),
+        .kanata_id_i(0),
+        .store_buffer_idx_i('0),
+        .check_alive_i('0),
+        .still_alive_o(),
         .commit_valid_o(commit_valid_o),
         .commit_pc_o(commit_pc_o),
         .commit_instr_o(commit_instr_o),
@@ -70,6 +74,9 @@ module tb_rob;
         .commit_store_to_mem_o(commit_store_to_mem_o),
         .commit_new_pc_o(commit_new_pc_o),
         .commit_branch_taken_o(commit_branch_taken_o),
+        .commit_kanata_id_o(),
+        .commit_store_buffer_idx_o(),
+        .discard_store_buffer_o(),
         .rob_full_o(rob_full_o),
         .rs1_addr_i(rs1_addr_i),
         .hazard_rs1_o(hazard_rob_rs1),
@@ -88,7 +95,7 @@ module tb_rob;
 
     initial begin
         $dumpfile("wave.fst");
-        $dumpvars(0, tb_imem_wrapper);
+        $dumpvars(0, tb_rob);
 
         rstn_i = 0;
 

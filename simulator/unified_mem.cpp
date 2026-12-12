@@ -42,12 +42,12 @@ extern "C" void write_mem(int addr, int data) {
     }
 }
 
-extern void write_mem_dump(const char* path) {
+bool write_mem_dump(const char* path) {
     std::ofstream file(path);
 
     if (!file.is_open()) {
         std::cerr << "[DPI] Error: could not open file for writing memory dump: " << path << "\n";
-        return;
+        return false;
     }
 
     // Dump entire memory in blocks of 4 words (16 bytes) showing address
@@ -59,5 +59,10 @@ extern void write_mem_dump(const char* path) {
              << std::setw(8) << std::hex << mem[i + 3] << "\n";
     }
     file.close();
+    if (!file) {
+        std::cerr << "[DPI] Error: could not write memory dump: " << path << "\n";
+        return false;
+    }
     std::cout << "[DPI] Memory dump written to " << path << "\n";
+    return true;
 }

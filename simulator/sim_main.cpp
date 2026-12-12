@@ -14,7 +14,7 @@ extern "C" bool init_kanata(const std::string &path);
 extern "C" void close_kanata();
 
 extern bool load_elf(const char *path, uint32_t &entry);
-extern void write_mem_dump(const char* path);
+extern bool write_mem_dump(const char* path);
 
 vluint64_t main_time = 0;
 double sc_time_stamp() { return main_time; }
@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
         std::cout << "[sim] Execution killed for more than 100 cycles without commiting instructions" << std::endl;
     }
 
-    write_mem_dump("memory_dump.txt");
+    const bool memory_dump_written = write_mem_dump("memory_dump.txt");
 
     // Cierra traza y limpia
     if (gen_trace) {
@@ -125,5 +125,5 @@ int main(int argc, char **argv) {
     close_commit();
     close_kanata();
 
-    return success ? EXIT_SUCCESS : EXIT_FAILURE;
+    return success && memory_dump_written ? EXIT_SUCCESS : EXIT_FAILURE;
 }

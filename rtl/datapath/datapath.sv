@@ -31,7 +31,8 @@ module datapath
 (
     input logic clk_i,
     input logic rstn_i,
-    output logic commit_valid_o
+    output logic commit_valid_o,
+    output logic execution_succeeded_o
 );
     logic commit_valid;
     bus32_t commit_pc;
@@ -258,7 +259,8 @@ module datapath
         .still_alive_i(still_alive),
         .commited_store_buffer_i(commit_store_to_mem),
         .commited_store_buffer_idx_i(commit_store_buffer_idx),
-        .discard_store_buffer_i(discard_store_buffer)
+        .discard_store_buffer_i(discard_store_buffer),
+        .execution_succeeded_o(execution_succeeded_o)
     );
 
     always_ff @(negedge rstn_i, posedge clk_i) begin

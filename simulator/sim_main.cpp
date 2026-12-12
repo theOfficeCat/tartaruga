@@ -103,7 +103,8 @@ int main(int argc, char **argv) {
     std::cout << "[sim] IPC: " << (double)commited_instructions / total_cycles << std::endl;
     std::cout << "[sim] CPI: " << (double)total_cycles / commited_instructions << std::endl;
 
-    if (cycles_without_commit >= 100) {
+    const bool success = Verilated::gotFinish() && top->execution_succeeded_o;
+    if (!Verilated::gotFinish()) {
         std::cout << "[sim] Execution killed for more than 100 cycles without commiting instructions" << std::endl;
     }
 
@@ -120,5 +121,5 @@ int main(int argc, char **argv) {
     close_commit();
     close_kanata();
 
-    return 0;
+    return success ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -12,7 +12,8 @@ module mem
 
     input logic commited_store_buffer_i,
     input store_buffer_idx_t commited_store_buffer_idx_i,
-    input logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer_i
+    input logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer_i,
+    output logic execution_succeeded_o
 );
 
     bus32_t dcache_data_rd;
@@ -119,9 +120,12 @@ module mem
         .data_line_o(dmem_data_line)
     );
 
-    always_ff @(posedge clk_i) begin
-        if (mmio_store && sb_out_addr == EXIT_ADDR) begin
+    always_ff @(posedge clk_i or negedge rstn_i) begin
+        if (!rstn_i) begin
+            execution_succeeded_o <= 1'b0;
+        end else if (mmio_store && sb_out_addr == EXIT_ADDR) begin
             if (dcache_wr_data == 32'h1) begin
+                execution_succeeded_o <= 1'b1;
                 $display("Execution succeeded");
                 $finish();
             end

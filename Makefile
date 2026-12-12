@@ -62,6 +62,12 @@ show-files:
 	@printf '%s\n' $(SRCS)
 
 clean:
+	@build_dir=$$(realpath -m -- "$(BUILD_DIR)") && project_dir=$$(pwd -P) || exit 1; \
+	case "$$project_dir/" in \
+	    "$${build_dir%/}/"*) \
+	        echo "Cannot clean $(BUILD_DIR): build directory contains the project directory" >&2; \
+	        exit 1 ;; \
+	esac
 	@echo "Cleaning $(BUILD_DIR) and Verilator-generated files..."
 	@rm -rf -- "$(BUILD_DIR)"
 	@rm -f -- trace.fst memory_dump.txt kanata_dbg.log

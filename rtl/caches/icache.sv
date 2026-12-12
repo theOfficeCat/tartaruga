@@ -6,6 +6,7 @@ module icache
     input  logic rstn_i,
     input  bus32_t pc_i,
     input  logic fetch_valid_i,
+    input  logic invalidate_i,
 
     output bus32_t mem_pc_o,
     output logic req_valid_o,
@@ -72,8 +73,9 @@ module icache
     logic pending_req; // track if a request is pending
     logic held_req;
     bus32_t held_addr;
+    logic discard_fill;
 
-    assign req_valid_o = !pending_req && (held_req || (fetch_valid_i && !hit));
+    assign req_valid_o = !pending_req && (held_req || (!invalidate_i && fetch_valid_i && !hit));
     assign mem_pc_o = held_req ? held_addr : line_aligned_addr;
     assign rsp_ready_o = 1'b1; // always ready to accept response
 
@@ -90,6 +92,7 @@ module icache
             pending_req <= 1'b0;
             held_req <= 1'b0;
             held_addr <= '0;
+            discard_fill <= 1'b0;
 
             for (int i = 0; i < NUM_SETS; i++) begin
                 lru_way[i] <= '0;
@@ -113,12 +116,25 @@ module icache
                 pending_req <= 1'b1;
             end
 
+            if (rsp_valid_i) begin
+                discard_fill <= 1'b0;
+            end else if (invalidate_i && (pending_req || held_req)) begin
+                // Drain a pre-fence request without installing its response.
+                discard_fill <= 1'b1;
+            end
+
             if (hit) begin
                 // In a two-way set, the other way is now least recently used.
                 lru_way[index] <= ~hit_way_sel;
             end
 
-            if (rsp_valid_i) begin
+            if (invalidate_i) begin
+                for (int i = 0; i < NUM_SETS; i++) begin
+                    for (int j = 0; j < ASSOCIATIVITY; j++) begin
+                        cache_mem[i][j].valid <= 1'b0;
+                    end
+                end
+            end else if (rsp_valid_i && !discard_fill) begin
                 logic [WAY_BITS-1:0] fill_way;
                 logic [INDEX_BITS-1:0] rsp_index;
                 logic [TAG_BITS-1:0] rsp_tag;

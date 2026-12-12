@@ -6,6 +6,7 @@ module fetch
     input bus32_t reset_pc_i,
     input logic taken_branch_i,
     input bus32_t new_pc_i,
+    input logic invalidate_icache_i,
     input logic stall_i,
     output bus32_t pc_o,
     output instruction_t instr_o,
@@ -60,6 +61,7 @@ module fetch
         .rstn_i(rstn_i),
         .pc_i(pc_o),
         .fetch_valid_i(!xcpt_o),
+        .invalidate_i(invalidate_icache_i),
 
         .mem_pc_o(mem_pc),
         .req_valid_o(req_valid),

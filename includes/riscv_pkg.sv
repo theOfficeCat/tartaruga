@@ -3,6 +3,7 @@ package riscv_pkg;
 
     typedef enum logic [6:0] {
         OP_LW      = 7'b0000011,
+        OP_MISC_MEM = 7'b0001111,
         OP_ALU_I   = 7'b0010011,
         OP_AUIPC   = 7'b0010111,
         OP_SW      = 7'b0100011,
@@ -20,6 +21,8 @@ package riscv_pkg;
     localparam logic [2:0] F3_BYTE_U = 3'b100;
     localparam logic [2:0] F3_HALF_U = 3'b101;
     localparam logic [2:0] F3_JALR = 3'b000;
+    localparam logic [2:0] F3_FENCE = 3'b000;
+    localparam logic [2:0] F3_FENCE_I = 3'b001;
 
     typedef enum logic [2:0] {
         F3_CSRRW  = 3'b001,

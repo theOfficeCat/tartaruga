@@ -13,6 +13,7 @@ module mem
     input logic commited_store_buffer_i,
     input store_buffer_idx_t commited_store_buffer_idx_i,
     input logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer_i,
+    output logic stores_empty_o,
     output logic execution_succeeded_o
 );
 
@@ -98,6 +99,7 @@ module mem
         .addr_o(sb_out_addr),
         .data_wr_o(dcache_wr_data),
         .byte_mask_wr_o(store_mask),
+        .empty_o(stores_empty_o),
         .store_buffer_idx_o(mem_to_wb_o.store_buffer_idx),
         .store_buffer_commit_i(commited_store_buffer_i),
         .store_buffer_idx_commit_i(commited_store_buffer_idx_i),
@@ -196,9 +198,9 @@ module mem
     assign valid_load = valid_load_bypass || valid_load_dcache;
 
     assign mem_to_wb_o.valid = valid_no_mem || valid_load || valid_store;
-    assign mem_to_wb_o.branch_taken = exe_to_mem_i.branch_taken;
-    assign mem_to_wb_o.branched_pc = (exe_to_mem_i.branch_taken == 1'b1) ?
-                                    exe_to_mem_i.result : '0;
+    assign mem_to_wb_o.branch_taken = exe_to_mem_i.branch_taken || exe_to_mem_i.instr.is_fence_i;
+    assign mem_to_wb_o.branched_pc = exe_to_mem_i.instr.is_fence_i ? exe_to_mem_i.instr.pc + 4 :
+                                    exe_to_mem_i.branch_taken ? exe_to_mem_i.result : '0;
 
     assign stall_o = (is_load && !valid_load) || (is_store && !sb_ready);
 

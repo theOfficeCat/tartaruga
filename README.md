@@ -52,6 +52,10 @@ Subset muy subsetero de RV32I
 Los accesos de byte admiten cualquier alineación. Los de media palabra
 requieren alineación a 2 bytes; los de palabra, a 4 bytes.
 
+`FENCE` y `FENCE.I` esperan a que terminen las operaciones anteriores,
+incluidas las escrituras pendientes en memoria. `FENCE.I` también invalida
+la caché de instrucciones y vuelve a buscar desde la instrucción siguiente.
+
 ## Excepciones y registros de control
 
 El core arranca en modo máquina. Implementa las seis instrucciones Zicsr,
@@ -108,16 +112,17 @@ make all
 cd riscv-arch-test
 mise trust
 mise exec -- uv sync --locked
-make testgen EXTENSIONS=I,Zmmul,Zicsr
-mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul,Zicsr,Tartaruga
+make testgen EXTENSIONS=I,Zmmul,Zicsr,Zifencei
+mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul,Zicsr,Zifencei,Tartaruga
 mise exec -- uv run python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" work/tartaruga/elfs --timeout 30
 ```
 
 ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF
 autocomprobables en el simulador RTL. La configuración prueba el subconjunto
 implementado. Incluye seis pruebas Zicsr y dos pruebas propias de modo máquina
-para los CSR, las excepciones y `MRET`. Excluye la batería privilegiada genérica,
-`FENCE` y las variantes `MULH`, `MULHSU` y `MULHU`. El resumen se guarda en
+para los CSR, las excepciones y `MRET`, además de las pruebas de `FENCE` y
+`FENCE.I`. Excluye la batería privilegiada genérica y las variantes
+`MULH`, `MULHSU` y `MULHU`. El resumen se guarda en
 `riscv-arch-test/work/tartaruga/summary.log`.
 
 ## Cosas pendientes de hacer

@@ -44,6 +44,7 @@ module datapath
     logic commit_store_to_mem;
     bus32_t commit_new_pc, trap_vector, return_pc;
     logic commit_branch_taken;
+    logic commit_fence_i;
     int commit_kanata_id;
     store_buffer_idx_t commit_store_buffer_idx;
     logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer;
@@ -53,6 +54,10 @@ module datapath
     logic commit_we_csr;
 
     logic rob_full, rob_empty;
+    logic stores_empty;
+
+    assign commit_fence_i = commit_valid && commit_instr.itype.opcode == OP_MISC_MEM &&
+                            commit_instr.itype.func3 == F3_FENCE_I;
 
     logic valid_fetch, valid_decode, valid_exe, valid_mem, valid_wb;
     bus32_t pc_fetch, pc_decode, pc_exe, pc_mem, pc_wb;
@@ -75,6 +80,7 @@ module datapath
         .reset_pc_i(reset_pc_i),
         .taken_branch_i(commit_branch_taken),
         .new_pc_i(commit_xcpt ? trap_vector : commit_new_pc),
+        .invalidate_icache_i(commit_fence_i),
         .stall_i(stall_fetch),
         .pc_o(pc_fetch),
         .instr_o(instruction_d),
@@ -215,7 +221,7 @@ module datapath
 
     logic stall_from_exe, stall_from_mem;
 
-    logic rob_csr;
+    logic serializing_decode, rob_serializing;
 
     logic solved_hazard_rs1, solved_hazard_rs2;
     logic solved_hazard;
@@ -262,10 +268,12 @@ module datapath
         end
     end
 
-    // Issue CSR accesses and mret with an empty ROB; hold younger issue until commit.
+    // Both fences also wait for committed stores to complete their memory writes.
+    assign serializing_decode = decode_to_exe_d.instr.is_csr || decode_to_exe_d.instr.is_fence;
     assign stall = (hazard_rob & ~solved_hazard) | stall_from_exe | (~valid_fetch) |
-                   rob_full | stall_from_mem | (valid_decode && decode_to_exe_d.instr.is_csr && !rob_empty) |
-                   rob_csr;
+                   rob_full | stall_from_mem | rob_serializing |
+                   (valid_decode && ((serializing_decode && !rob_empty) ||
+                                     (decode_to_exe_d.instr.is_fence && !stores_empty)));
 
     assign decode_to_exe_d.valid = ~stall & valid_decode & ~commit_branch_taken;
 
@@ -331,6 +339,7 @@ module datapath
         .commited_store_buffer_i(commit_store_to_mem),
         .commited_store_buffer_idx_i(commit_store_buffer_idx),
         .discard_store_buffer_i(discard_store_buffer),
+        .stores_empty_o(stores_empty),
         .execution_succeeded_o(execution_succeeded_o)
     );
 
@@ -353,7 +362,7 @@ module datapath
         .write_enable_i(decode_to_exe_d.instr.write_enable),
         .store_to_mem_i(decode_to_exe_d.instr.store_to_mem),
         .kanata_id_i(decode_to_exe_d.instr.kanata_id),
-        .is_csr_i(decode_to_exe_d.instr.is_csr),
+        .serializing_i(serializing_decode),
         .we_csr_i(decode_to_exe_d.instr.is_csr && !decode_to_exe_d.instr.mret && csr_write_intent),
         .csr_write_data_i(csr_write_data),
 
@@ -392,7 +401,7 @@ module datapath
 
         .rob_full_o(rob_full),
         .rob_empty_o(rob_empty),
-        .valid_csr_o(rob_csr),
+        .serializing_o(rob_serializing),
 
         .rs1_addr_i(decode_to_exe_d.instr.addr_rs1),
         .hazard_rs1_o(hazard_rob_rs1),

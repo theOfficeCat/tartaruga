@@ -67,6 +67,7 @@ module exe
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .stall_i(stall_i),
+        .funct3_i(decode_to_exe_i.instr.instr.rtype.func3),
         .data_rs1_i(alu_data_rs1),
         .data_rs2_i(alu_data_rs2),
         .data_rd_o(res_mul)

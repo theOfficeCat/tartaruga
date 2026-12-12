@@ -27,7 +27,7 @@ Subset muy subsetero de RV32I
 - SLTIU
 - AUIPC
 - LUI
-- MUL (4 ciclos)
+- MUL, MULH, MULHSU, MULHU (Zmmul)
 
 ### Flow control
 
@@ -121,8 +121,8 @@ ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF
 autocomprobables en el simulador RTL. La configuración prueba el subconjunto
 implementado. Incluye seis pruebas Zicsr y dos pruebas propias de modo máquina
 para los CSR, las excepciones y `MRET`, además de las pruebas de `FENCE` y
-`FENCE.I`. Excluye la batería privilegiada genérica y las variantes
-`MULH`, `MULHSU` y `MULHU`. El resumen se guarda en
+`FENCE.I` y las cuatro instrucciones Zmmul. Excluye la batería privilegiada
+genérica. El resumen se guarda en
 `riscv-arch-test/work/tartaruga/summary.log`.
 
 ## Cosas pendientes de hacer

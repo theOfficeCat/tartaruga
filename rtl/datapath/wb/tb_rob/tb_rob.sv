@@ -32,8 +32,8 @@ module tb_rob;
 
     logic rob_full_o;
 
-    logic rs1_addr_i;
-    logic rs2_addr_i;
+    reg_addr_t rs1_addr_i;
+    reg_addr_t rs2_addr_i;
 
     rob_idx_t rob_entry_hazard_rs1;
     logic hazard_rob_rs1;
@@ -123,11 +123,16 @@ module tb_rob;
         valid_decode_i = 1;
         pc_i = 32'h0000_0004;
         instr_i = 32'h0000_0013; // NOP
-        rd_addr_i = 5'd1;
+        rd_addr_i = 5'd31;
+        rs1_addr_i = 5'd31;
+        rs2_addr_i = 5'd31;
         write_enable_i = 1;
         store_to_mem_i = 0;
 
         @(negedge clk_i);
+        if (!hazard_rob_rs1 || !hazard_rob_rs2 ||
+            completed_hazard_rs1 || completed_hazard_rs2)
+            $fatal(1, "both ports must detect the pending x31 writer");
         valid_decode_i = 0;
         pc_i = '0;
         instr_i = '0;
@@ -145,6 +150,11 @@ module tb_rob;
         branch_taken_i = 0;
 
         @(negedge clk_i);
+        if (!hazard_rob_rs1 || !hazard_rob_rs2 ||
+            !completed_hazard_rs1 || !completed_hazard_rs2 ||
+            result_hazard_rs1 != 32'hDEAD_BEEF || result_hazard_rs2 != 32'hDEAD_BEEF)
+            $fatal(1, "both ports must forward the completed x31 result");
+        $display("PASS: both ROB source ports detect and forward x31");
         valid_decode_i = 1;
         pc_i = 32'h0000_0004;
         instr_i = 32'h0000_0013; // NOP

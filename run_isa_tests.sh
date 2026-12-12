@@ -28,9 +28,8 @@ do
 
     if [ $supported -eq 1 ]; then
         tmp_file=$(mktemp)
-        ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null
-
-        if grep -q "Execution succeeded" "$tmp_file"; then
+        if ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null &&
+           grep -q "^Execution succeeded$" "$tmp_file"; then
             echo "✅ test $test succeeded"
         else
             echo "❌ test $test failed"

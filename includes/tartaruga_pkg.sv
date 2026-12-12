@@ -175,6 +175,21 @@ package tartaruga_pkg;
 
     typedef logic[11:0] csr_addr_t;
 
+    typedef enum logic [1:0] {
+        MEM_WORD,
+        MEM_HALF,
+        MEM_BYTE
+    } mem_size_t;
+
+    typedef logic [3:0] byte_mask_t;
+
+    function automatic bus32_t merge_bytes(bus32_t base, bus32_t update, byte_mask_t mask);
+        for (int lane = 0; lane < 4; lane++) begin
+            if (mask[lane]) base[8*lane +: 8] = update[8*lane +: 8];
+        end
+        return base;
+    endfunction
+
     typedef struct packed {
         bus32_t pc;
         instruction_t instr;
@@ -190,6 +205,8 @@ package tartaruga_pkg;
 
         wb_origin_t wb_origin;
         logic store_to_mem;
+        mem_size_t mem_size;
+        logic load_unsigned;
 
         jump_kind_t jump_kind;
 
@@ -254,6 +271,8 @@ package tartaruga_pkg;
             alu_op:        ADD,
             wb_origin:     ALU,
             store_to_mem:  1'b0,
+            mem_size:      MEM_WORD,
+            load_unsigned: 1'b0,
             jump_kind:     BNONE,
             exe_stages:    3'b1,
             is_mul:        1'b0,

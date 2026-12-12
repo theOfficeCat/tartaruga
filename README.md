@@ -42,8 +42,15 @@ Subset muy subsetero de RV32I
 
 ### Memory
 
+- LB, LBU
+- LH, LHU
 - LW
+- SB
+- SH
 - SW
+
+Los accesos de byte admiten cualquier alineación. Los de media palabra
+requieren alineación a 2 bytes; los de palabra, a 4 bytes.
 
 ## Excepciones y registros de control
 
@@ -110,8 +117,8 @@ ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF
 autocomprobables en el simulador RTL. La configuración prueba el subconjunto
 implementado. Incluye seis pruebas Zicsr y dos pruebas propias de modo máquina
 para los CSR, las excepciones y `MRET`. Excluye la batería privilegiada genérica,
-`FENCE`, los accesos de byte y media palabra y las variantes `MULH`, `MULHSU`
-y `MULHU`. El resumen se guarda en `riscv-arch-test/work/tartaruga/summary.log`.
+`FENCE` y las variantes `MULH`, `MULHSU` y `MULHU`. El resumen se guarda en
+`riscv-arch-test/work/tartaruga/summary.log`.
 
 ## Cosas pendientes de hacer
 

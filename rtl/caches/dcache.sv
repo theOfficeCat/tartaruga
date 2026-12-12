@@ -6,6 +6,7 @@ module dcache
     input  logic rstn_i,
     input  bus32_t addr_i,
     input  bus32_t data_wr_i,
+    input  byte_mask_t byte_mask_i,
     input  logic we_i,
     input  logic valid_i,
     output bus32_t data_rd_o,
@@ -121,12 +122,12 @@ module dcache
                     data_rd_o = cache_mem[index].data[32*word_offset +: 32];
                 // WRITE & HIT
                 end else if (valid_i && hit && we_i) begin
-                    line[32*word_offset +: 32] = data_wr_i;
+                     line[32*word_offset +: 32] =
+                         merge_bytes(line[32*word_offset +: 32], data_wr_i, byte_mask_i);
 
                     mem_req_valid_o = 1'b1;
                     mem_we_o = 1'b1;
-                    mem_data_wr_o = cache_mem[index].data;
-                    mem_data_wr_o[32*word_offset +: 32] = data_wr_i;
+                     mem_data_wr_o = line;
                     mem_addr_o = line_aligned_addr;
                 end
             end

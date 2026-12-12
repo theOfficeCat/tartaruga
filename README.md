@@ -32,6 +32,7 @@ Subset muy subsetero de RV32I
 ### Flow control
 
 - JAL
+- JALR
 - BEQ
 - BNE
 - BLT
@@ -59,11 +60,15 @@ make all
 
 ### Ejecutar binarios
 
-```
-python3 prepare_program.py test.S
+Compila el programa como un ELF de RV32. El simulador empieza a ejecutar
+en la dirección de entrada del ELF. Por ejemplo, con el código en la dirección `0`:
 
-./run_tartaruga.sh (fichero).program # el generado por el script de python
+```sh
+riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -nostdlib -Wl,-Ttext=0 test.S -o test.elf
+make run RUN_ARGS=test.elf
 ```
+
+El programa indica éxito escribiendo `1` en `0x40000000`, o fallo escribiendo `2`.
 
 ### Ejecutar ISA tests
 
@@ -75,6 +80,28 @@ make isa
 cd ..
 ./run_isa_tests.sh
 ```
+
+### Ejecutar pruebas arquitecturales ACT4
+
+Se necesita `mise`, un compilador `riscv64-unknown-elf-gcc` con soporte RV32 y
+`sail_riscv_sim` **0.17.1** en el `PATH`. Desde la raíz de Tartaruga:
+
+```sh
+git submodule update --init riscv-arch-test
+make all
+cd riscv-arch-test
+mise trust
+mise exec -- uv sync --locked
+make testgen EXTENSIONS=I,Zmmul
+mise exec -- uv run act config/cores/tartaruga/test_config.yaml -e I,Zmmul
+mise exec -- uv run python run_tests.py "$(cat config/cores/tartaruga/run_cmd.txt)" work/tartaruga/elfs --timeout 30
+```
+
+ACT4 usa Sail para generar los resultados esperados y ejecuta los ELF
+autocomprobables en el simulador RTL. La configuración prueba el subconjunto
+implementado: excluye las pruebas privilegiadas, `FENCE`, los accesos de byte y
+media palabra y las variantes `MULH`, `MULHSU` y `MULHU`. El resumen se guarda
+en `riscv-arch-test/work/tartaruga/summary.log`.
 
 ## Cosas pendientes de hacer
 
@@ -96,4 +123,3 @@ riscv64-unknown-elf-as -march=rv32i
 ## Instructions information
 
 [https://msyksphinz-self.github.io/riscv-isadoc/html/rvi.html#sw](https://msyksphinz-self.github.io/riscv-isadoc/html/rvi.html#sw)
-

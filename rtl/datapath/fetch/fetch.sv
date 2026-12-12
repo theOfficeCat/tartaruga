@@ -3,6 +3,7 @@ module fetch
 (
     input logic clk_i,
     input logic rstn_i,
+    input bus32_t reset_pc_i,
     input logic taken_branch_i,
     input bus32_t new_pc_i,
     input logic stall_i,
@@ -16,26 +17,26 @@ module fetch
 
     // PC logic
     bus32_t pc_d, pc_q;
+    logic pc_started_q;
 
     always_ff @(posedge clk_i, negedge rstn_i) begin
         if (~rstn_i) begin
-            pc_q <= 32'h00000000; // this makes easier to check AUIPC
+            pc_q <= '0;
+            pc_started_q <= 1'b0;
             kanata_id_counter <= 0;
         end
         else if (~stall_i || taken_branch_i) begin
             pc_q <= pc_d;
-
-            if (~stall_i && ~taken_branch_i) begin
-                kanata_id_counter <= kanata_id_counter + 1;
-            end
+            pc_started_q <= 1'b1;
+            kanata_id_counter <= kanata_id_counter + 1;
         end
     end
 
     assign kanata_id_o = kanata_id_counter;
 
-    assign pc_d = (taken_branch_i == 1'b1) ? new_pc_i : pc_q + 4;
+    assign pc_d = (taken_branch_i == 1'b1) ? new_pc_i : pc_o + 4;
 
-    assign pc_o = pc_q;
+    assign pc_o = pc_started_q ? pc_q : reset_pc_i;
 
     bus32_t        mem_pc;
     logic [511:0]  mem_instr_line;
@@ -50,7 +51,7 @@ module fetch
     icache icache (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
-        .pc_i(pc_q),
+        .pc_i(pc_o),
 
         .mem_pc_o(mem_pc),
         .req_valid_o(req_valid),

@@ -4,18 +4,15 @@
 #include <iomanip>
 #include <string>
 #include <cstdint>
-#include <cstring>
 
 
-static uint32_t mem[1024*1024*256]; // 1MiB memory
-static bool mem_initialized = false;
+static uint32_t mem[1024*1024*256]; // 1 GiB, zero-initialized at startup.
+
+std::size_t memory_size() {
+    return sizeof(mem);
+}
 
 extern "C" int read_mem(int addr) {
-    if (!mem_initialized) {
-        std::memset(mem, 0, sizeof(mem));
-        mem_initialized = true;
-    }
-
     int index = (addr >> 2);
 
     //std::cout << "[DPI] read_mem called with addr: 0x"
@@ -31,11 +28,6 @@ extern "C" int read_mem(int addr) {
 }
 
 extern "C" void write_mem(int addr, int data) {
-    if (!mem_initialized) {
-        std::memset(mem, 0, sizeof(mem));
-        mem_initialized = true;
-    }
-
     int index = (addr >> 2);
 
     std::cout << "[DPI] write_mem called with addr: 0x"
@@ -50,12 +42,12 @@ extern "C" void write_mem(int addr, int data) {
     }
 }
 
-extern void write_mem_dump(const char* path) {
+bool write_mem_dump(const char* path) {
     std::ofstream file(path);
 
     if (!file.is_open()) {
         std::cerr << "[DPI] Error: could not open file for writing memory dump: " << path << "\n";
-        return;
+        return false;
     }
 
     // Dump entire memory in blocks of 4 words (16 bytes) showing address
@@ -67,5 +59,10 @@ extern void write_mem_dump(const char* path) {
              << std::setw(8) << std::hex << mem[i + 3] << "\n";
     }
     file.close();
+    if (!file) {
+        std::cerr << "[DPI] Error: could not write memory dump: " << path << "\n";
+        return false;
+    }
     std::cout << "[DPI] Memory dump written to " << path << "\n";
+    return true;
 }

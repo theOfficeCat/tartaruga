@@ -76,7 +76,7 @@ module store_buffer
                 committed  : 1'b0,
                 discarded  : 1'b0
             };
-            tail_ptr_d = (tail_ptr_q + 1) % STORE_BUFFER_SIZE;
+            tail_ptr_d = store_buffer_idx_t'((int'(tail_ptr_q) + 1) % STORE_BUFFER_SIZE);
         end
 
         // Send to dcache if head entry is committed and not discarded
@@ -87,14 +87,14 @@ module store_buffer
             // Mark entry as invalid when the dcache accepts it
             if (rsp_ready_i) begin
                 store_buffer_d[head_ptr_q].valid = 1'b0;
-                head_ptr_d = (head_ptr_q + 1) % STORE_BUFFER_SIZE;
+                head_ptr_d = store_buffer_idx_t'((int'(head_ptr_q) + 1) % STORE_BUFFER_SIZE);
             end else begin
                 head_ptr_d = head_ptr_q;
             end
         end else if (store_buffer_q[head_ptr_q].valid && store_buffer_q[head_ptr_q].discarded) begin
             // Discard the entry
             store_buffer_d[head_ptr_q].valid = 1'b0;
-            head_ptr_d = (head_ptr_q + 1) % STORE_BUFFER_SIZE;
+            head_ptr_d = store_buffer_idx_t'((int'(head_ptr_q) + 1) % STORE_BUFFER_SIZE);
             rsp_valid_o = 1'b0;
             addr_o = '0;
             data_wr_o = '0;
@@ -123,9 +123,12 @@ module store_buffer
         // Default read data
         data_rd_o = '0;
         bypass_o = 1'b0;
-        // Search for matching address in store buffer
-        for (store_buffer_idx_t i = (tail_ptr_q - 1)%STORE_BUFFER_SIZE; i != tail_ptr_q; i = (i - 1 + STORE_BUFFER_SIZE)%STORE_BUFFER_SIZE) begin
-            if (store_buffer_q[i].valid && (store_buffer_q[i].addr == addr_i)) begin
+        // Search newest to oldest, including the tail slot when the buffer is full.
+        for (int offset = 1; offset <= STORE_BUFFER_SIZE; offset++) begin
+            store_buffer_idx_t i;
+            i = store_buffer_idx_t'((int'(tail_ptr_q) + STORE_BUFFER_SIZE - offset) % STORE_BUFFER_SIZE);
+            if (load_i && store_buffer_q[i].valid && !store_buffer_q[i].discarded &&
+                (store_buffer_q[i].addr == addr_i)) begin
                 data_rd_o = store_buffer_q[i].data;
                 bypass_o = 1'b1;
                 break;

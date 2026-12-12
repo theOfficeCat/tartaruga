@@ -1,177 +1,129 @@
-#include <atomic>
+#include <algorithm>
+#include <array>
+#include <cstdint>
 #include <elf.h>
 #include <fstream>
 #include <iostream>
 #include <vector>
-#include <cstring>
 
 extern "C" void write_mem(int addr, int data);
+extern "C" int read_mem(int addr);
+extern std::size_t memory_size();
 
-template <typename Elf_Ehdr, typename Elf_Shdr>
-void extract_sections(std::ifstream &elf)
+static bool load_segment(std::ifstream &elf, const Elf32_Phdr &segment)
 {
-    Elf_Ehdr ehdr;
-    elf.read(reinterpret_cast<char *>(&ehdr), sizeof(ehdr));
+    std::array<unsigned char, 4096> data;
+    elf.seekg(segment.p_offset);
 
-    // Leer tabla de secciones
-    elf.seekg(ehdr.e_shoff, std::ios::beg);
-    std::vector<Elf_Shdr> shdrs(ehdr.e_shnum);
-    elf.read(reinterpret_cast<char *>(shdrs.data()),
-             ehdr.e_shnum * sizeof(Elf_Shdr));
-
-    // Leer string table de secciones
-    Elf_Shdr shstr = shdrs[ehdr.e_shstrndx];
-    std::vector<char> shstrtab(shstr.sh_size);
-    elf.seekg(shstr.sh_offset, std::ios::beg);
-    elf.read(shstrtab.data(), shstr.sh_size);
-
-    for (size_t i = 0; i < shdrs.size(); ++i)
-    {
-        const Elf_Shdr &sh = shdrs[i];
-
-        if (sh.sh_type == SHT_NOBITS || sh.sh_size == 0)
-            continue;
-
-        const char *name = &shstrtab[sh.sh_name];
-
-        std::cout << "Sección: " << name
-                  << " | Dirección inicio: 0x"
-                  << std::hex << sh.sh_addr
-                  << std::dec
-                  << " | Tamaño: " << sh.sh_size << " bytes\n";
-
-        // Leer contenido de la sección
-        std::vector<char> data(sh.sh_size);
-        elf.seekg(sh.sh_offset, std::ios::beg);
-        elf.read(data.data(), sh.sh_size);
-
-        std::cout << "Cargando sección " << name << " en memoria...\n";
-
-        if (std::string(name) == ".text" || std::string(name) == ".data")
-        {
-            uint32_t addr = sh.sh_addr;
-            uint32_t data_to_mem = 0;
-            for (size_t offset = 0; offset < sh.sh_size; offset += 4)
-            {
-                std::memcpy(&data_to_mem, &data[offset], 4);
-                write_mem(addr, data_to_mem);
-                addr += 4;
-            }
-
-            if (sh.sh_size % 4 != 0)
-            {
-                uint32_t last_data = 0;
-                size_t remaining = sh.sh_size % 4;
-                std::memcpy(&last_data, &data[sh.sh_size - remaining], remaining);
-                write_mem(addr, last_data);
-            }
+    // Guest RAM starts zeroed, including the fileless tail of each segment.
+    for (uint32_t loaded = 0; loaded < segment.p_filesz;) {
+        const auto count = std::min<std::size_t>(data.size(), segment.p_filesz - loaded);
+        if (!elf.read(reinterpret_cast<char *>(data.data()), count)) {
+            std::cerr << "Could not read ELF segment data\n";
+            return false;
         }
 
-
-        /*
-        // Nombre del fichero
-        std::string filename = std::string("seccion_") + name + ".bin";
-        std::ofstream out(filename, std::ios::binary);
-
-        if (!out)
-        {
-            std::cerr << "Error creando " << filename << "\n";
-            continue;
+        for (std::size_t offset = 0; offset < count;) {
+            const uint32_t addr = segment.p_vaddr + loaded + offset;
+            const uint32_t word_addr = addr & ~3u;
+            const unsigned first_byte = addr - word_addr;
+            const auto bytes = std::min<std::size_t>(4 - first_byte, count - offset);
+            uint32_t word = bytes == 4 ? 0 : read_mem(word_addr);
+            for (std::size_t i = 0; i < bytes; ++i) {
+                const unsigned shift = 8 * (first_byte + i);
+                word = (word & ~(0xffu << shift)) | (uint32_t{data[offset + i]} << shift);
+            }
+            write_mem(word_addr, word);
+            offset += bytes;
         }
-
-        out.write(data.data(), data.size());
-        out.close();
-
-        std::cout << "Extraída sección: " << name
-                  << " (" << sh.sh_size << " bytes)\n";
-
-                  */
-    }
-}
-
-extern bool load_elf(const char *path)
-{
-    std::ifstream elf(path, std::ios::binary);
-    if (!elf)
-    {
-        std::cerr << "Not able to open the file\n";
-        return 1;
-    }
-
-    unsigned char ident[EI_NIDENT];
-    elf.read(reinterpret_cast<char *>(ident), EI_NIDENT);
-
-    if (ident[EI_MAG0] != ELFMAG0 ||
-        ident[EI_MAG1] != ELFMAG1 ||
-        ident[EI_MAG2] != ELFMAG2 ||
-        ident[EI_MAG3] != ELFMAG3)
-    {
-        std::cerr << "Not a valid ELF\n";
-        return false;
-    }
-
-    elf.seekg(0, std::ios::beg);
-
-    if (ident[EI_CLASS] == ELFCLASS32)
-    {
-        extract_sections<Elf32_Ehdr, Elf32_Shdr>(elf);
-    }
-    else if (ident[EI_CLASS] == ELFCLASS64)
-    {
-        extract_sections<Elf64_Ehdr, Elf64_Shdr>(elf);
-    }
-    else
-    {
-        std::cerr << "Unknown ELF class\n";
-        return false;
+        loaded += count;
     }
 
     return true;
 }
 
-/*int main(int argc, char **argv)
+bool load_elf(const char *path, uint32_t &entry)
 {
-    if (argc != 2)
-    {
-        std::cerr << "Uso: " << argv[0] << " <fichero.elf>\n";
-        return 1;
+    std::ifstream elf(path, std::ios::binary | std::ios::ate);
+    if (!elf) {
+        std::cerr << "Not able to open the file\n";
+        return false;
     }
 
-    std::ifstream elf(argv[1], std::ios::binary);
-    if (!elf)
-    {
-        std::cerr << "No se puede abrir el fichero\n";
-        return 1;
+    const std::streamoff file_size = elf.tellg();
+    elf.seekg(0);
+
+    Elf32_Ehdr header;
+    if (!elf.read(reinterpret_cast<char *>(&header), sizeof(header))) {
+        std::cerr << "Could not read ELF header\n";
+        return false;
     }
 
-    unsigned char ident[EI_NIDENT];
-    elf.read(reinterpret_cast<char *>(ident), EI_NIDENT);
-
-    if (ident[EI_MAG0] != ELFMAG0 ||
-        ident[EI_MAG1] != ELFMAG1 ||
-        ident[EI_MAG2] != ELFMAG2 ||
-        ident[EI_MAG3] != ELFMAG3)
-    {
-        std::cerr << "No es un ELF válido\n";
-        return 1;
+    const auto *ident = header.e_ident;
+    if (ident[EI_MAG0] != ELFMAG0 || ident[EI_MAG1] != ELFMAG1 ||
+        ident[EI_MAG2] != ELFMAG2 || ident[EI_MAG3] != ELFMAG3) {
+        std::cerr << "Not a valid ELF\n";
+        return false;
     }
 
-    elf.seekg(0, std::ios::beg);
-
-    if (ident[EI_CLASS] == ELFCLASS32)
-    {
-        extract_sections<Elf32_Ehdr, Elf32_Shdr>(elf);
-    }
-    else if (ident[EI_CLASS] == ELFCLASS64)
-    {
-        extract_sections<Elf64_Ehdr, Elf64_Shdr>(elf);
-    }
-    else
-    {
-        std::cerr << "Clase ELF desconocida\n";
-        return 1;
+    if (ident[EI_CLASS] != ELFCLASS32 || ident[EI_DATA] != ELFDATA2LSB ||
+        header.e_machine != EM_RISCV || header.e_type != ET_EXEC) {
+        std::cerr << "Expected a little-endian RV32 ELF executable\n";
+        return false;
     }
 
-    return 0;
+    if (header.e_entry % 4 != 0 || header.e_entry >= memory_size()) {
+        std::cerr << "ELF entry is not a word-aligned address in guest RAM\n";
+        return false;
+    }
+
+    const auto table_end = uint64_t{header.e_phoff} + sizeof(Elf32_Phdr) * header.e_phnum;
+    if (header.e_phnum == 0 || header.e_phentsize != sizeof(Elf32_Phdr) ||
+        file_size < 0 || table_end > static_cast<uint64_t>(file_size)) {
+        std::cerr << "Invalid ELF program header table\n";
+        return false;
+    }
+
+    std::vector<Elf32_Phdr> segments(header.e_phnum);
+    elf.seekg(header.e_phoff);
+    if (!elf.read(reinterpret_cast<char *>(segments.data()), sizeof(Elf32_Phdr) * segments.size())) {
+        std::cerr << "Could not read ELF program headers\n";
+        return false;
+    }
+
+    bool has_load_segment = false;
+    bool has_executable_entry = false;
+    for (const auto &segment : segments) {
+        if (segment.p_type != PT_LOAD)
+            continue;
+        has_load_segment |= segment.p_memsz != 0;
+        if (segment.p_filesz > segment.p_memsz ||
+            (segment.p_filesz != 0 &&
+             uint64_t{segment.p_offset} + segment.p_filesz > static_cast<uint64_t>(file_size)) ||
+            uint64_t{segment.p_vaddr} + segment.p_memsz > memory_size()) {
+            std::cerr << "ELF load segment exceeds the file or guest RAM\n";
+            return false;
+        }
+        if ((segment.p_flags & PF_X) && header.e_entry >= segment.p_vaddr &&
+            uint64_t{header.e_entry} + 4 <= uint64_t{segment.p_vaddr} + segment.p_filesz) {
+            has_executable_entry = true;
+        }
+    }
+
+    if (!has_load_segment) {
+        std::cerr << "ELF has no loadable segments\n";
+        return false;
+    }
+    if (!has_executable_entry) {
+        std::cerr << "ELF entry is not in executable segment data\n";
+        return false;
+    }
+
+    for (const auto &segment : segments) {
+        if (segment.p_type == PT_LOAD && segment.p_filesz != 0 && !load_segment(elf, segment))
+            return false;
+    }
+
+    entry = header.e_entry;
+    return true;
 }
-*/

@@ -44,6 +44,9 @@ module dmem_wrapper
                 req_addr_pipe[i] <= '0;
                 we_pipe[i] <= 1'b0;
                 data_wr_pipe[i] <= '0;
+                rsp_valid_pipe[i] <= 1'b0;
+                rsp_mem_addr_pipe[i] <= '0;
+                data_pipe[i] <= '0;
             end
         end else begin
             // Shift pipeline stages
@@ -53,13 +56,15 @@ module dmem_wrapper
                 we_pipe[i] <= we_pipe[i-1];
                 data_wr_pipe[i] <= data_wr_pipe[i-1];
 
-                rsp_valid_pipe[i] <= rsp_valid_pipe[i-1];
-                rsp_mem_addr_pipe[i] <= rsp_mem_addr_pipe[i-1];
-                data_pipe[i] <= data_pipe[i-1];
+                if (i != LAT-1 || !rsp_valid_o || rsp_ready_i) begin
+                    rsp_valid_pipe[i] <= rsp_valid_pipe[i-1];
+                    rsp_mem_addr_pipe[i] <= rsp_mem_addr_pipe[i-1];
+                    data_pipe[i] <= data_pipe[i-1];
+                end
             end
 
             // Load new request
-            req_valid_pipe[0] <= req_valid_i;
+            req_valid_pipe[0] <= req_valid_i && req_ready_o;
             req_addr_pipe[0] <= addr_i;
             we_pipe[0] <= we_i;
             data_wr_pipe[0] <= data_wr_i;

@@ -22,6 +22,10 @@ include $(src_dir)/rv32um/Makefrag
 
 default: all
 
+.PHONY: default all run clean
+
+.DELETE_ON_ERROR:
+
 #--------------------------------------------------------------------
 # Build rules
 #--------------------------------------------------------------------
@@ -48,8 +52,8 @@ vpath %.S $(src_dir)
 
 define compile_template
 
-$$($(1)_p_tests): $(1)-p-%: $(1)/%.S
-	$$(RISCV_GCC) $(2) $$(RISCV_GCC_OPTS) -I$(src_dir)/../env/p -I$(src_dir)/macros/scalar -T$(src_dir)/../env/p/link.ld $$< -o $$@
+$$($(1)_p_tests): $(1)-p-%: $(1)/%.S $(src_dir)/../env/p/link.ld
+	$$(RISCV_GCC) $(2) $$(RISCV_GCC_OPTS) -MMD -MP -MF $$@.d -MT $$@ -I$(src_dir)/../env/p -I$(src_dir)/macros/scalar -T$(src_dir)/../env/p/link.ld $$< -o $$@
 $(1)_tests += $$($(1)_p_tests)
 
 $(1)_tests_dump = $$(addsuffix .dump, $$($(1)_tests))
@@ -58,11 +62,7 @@ $(1): $$($(1)_tests_dump)
 
 .PHONY: $(1)
 
-COMPILER_SUPPORTS_$(1) := $$(shell $$(RISCV_GCC) $(2) -c -x c /dev/null -o /dev/null 2> /dev/null; echo $$$$?)
-
-ifeq ($$(COMPILER_SUPPORTS_$(1)),0)
 tests += $$($(1)_tests)
-endif
 
 endef
 
@@ -76,7 +76,10 @@ tests32_out = $(addsuffix .out32, $(filter rv32%,$(tests)))
 
 run: $(tests_out) $(tests32_out)
 
-junk += $(tests) $(tests_dump) $(tests_hex) $(tests_out) $(tests32_out)
+test_deps := $(addsuffix .d,$(rv32ui_tests) $(rv32um_tests))
+-include $(test_deps)
+
+junk += $(tests) $(tests_dump) $(tests_hex) $(tests_out) $(tests32_out) $(test_deps)
 
 #------------------------------------------------------------
 # Default

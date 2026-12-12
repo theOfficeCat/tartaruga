@@ -1,4 +1,4 @@
-module tb_new_dcache;
+module tb_dcache;
     import tartaruga_pkg::*;
 
     logic clk_i;
@@ -21,7 +21,7 @@ module tb_new_dcache;
     logic mem_rsp_ready_o;
     bus32_t mem_rsp_addr_i;
 
-    new_dcache dut (
+    dcache dut (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .addr_i(addr_i),
@@ -46,7 +46,7 @@ module tb_new_dcache;
 
     initial begin
         $dumpfile("wave.fst");
-        $dumpvars(0, tb_new_dcache);
+        $dumpvars(0, tb_dcache);
 
         rstn_i = 0;
         #20;
@@ -64,10 +64,13 @@ module tb_new_dcache;
         @(negedge clk_i);
 
         mem_rsp_valid_i = 1;
+        mem_rsp_addr_i = 32'h00001000;
         mem_data_line_i = 128'h0123456789ABCDEF0123456789ABCDEF;
 
         @(negedge clk_i);
         mem_rsp_valid_i = 0;
+        #1;
+        if (!ready_o || data_rd_o != 32'h89ABCDEF) $fatal(1, "read fill did not hit");
         @(negedge clk_i);
 
         valid_i = 0;
@@ -93,6 +96,7 @@ module tb_new_dcache;
         @(negedge clk_i);
 
         mem_rsp_valid_i = 1;
+        mem_rsp_addr_i = 32'h00002000;
         mem_data_line_i = 128'hFEDCBA9876543210FEDCBA9876543210;
 
         @(negedge clk_i);
@@ -115,7 +119,7 @@ module tb_new_dcache;
         rstn_i = 0;
         #20;
         rstn_i = 1;
-        mem_req_ready_i = 1'b0;
+        mem_req_ready_i = 1'b1;
 
 
         @(negedge clk_i);
@@ -129,6 +133,7 @@ module tb_new_dcache;
         @(negedge clk_i);
 
         mem_rsp_valid_i = 1;
+        mem_rsp_addr_i = 32'h00004000;
         mem_data_line_i = 128'hFEDCBA9876543210FEDCBA9876543210;
         @(negedge clk_i);
         mem_rsp_valid_i = 0;
@@ -136,9 +141,12 @@ module tb_new_dcache;
         @(negedge clk_i);
         @(negedge clk_i);
 
-        mem_req_ready_i = 1'b1;
-
+        // The fill above allocates the line; acknowledge the resulting write.
+        mem_rsp_valid_i = 1;
+        #1;
+        if (!ready_o) $fatal(1, "write miss did not complete");
         @(negedge clk_i);
+        mem_rsp_valid_i = 0;
         valid_i = 1'b0;
 
         @(negedge clk_i);
@@ -152,7 +160,10 @@ module tb_new_dcache;
         @(negedge clk_i);
 
         mem_rsp_valid_i = 1;
+        mem_rsp_addr_i = 32'h00004000;
         mem_data_line_i = 128'hFEDCBA9876543210FEDCBA9876543210;
+        #1;
+        if (!ready_o) $fatal(1, "write hit did not complete");
         @(negedge clk_i);
         mem_rsp_valid_i = 0;
         @(negedge clk_i);

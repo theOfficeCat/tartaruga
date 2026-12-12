@@ -157,7 +157,8 @@ module rob
         if (rob_q[head_ptr_q].valid && rob_q[head_ptr_q].completed && rob_q[head_ptr_q].branch_taken) begin
         `endif
             for (int i = 0; i < ROB_SIZE; ++i) begin
-                if (rob_d[i].valid && rob_d[i].store_to_mem == 1'b1) begin
+                // Only stores that reached writeback own a store buffer slot.
+                if (rob_d[i].valid && rob_d[i].completed && rob_d[i].store_to_mem) begin
                     discard_store_buffer_o[rob_d[i].store_buffer_idx] = 1'b1;
                 end
 

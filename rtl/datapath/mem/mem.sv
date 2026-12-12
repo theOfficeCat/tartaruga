@@ -12,7 +12,8 @@ module mem
 
     input logic commited_store_buffer_i,
     input store_buffer_idx_t commited_store_buffer_idx_i,
-    input logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer_i
+    input logic [STORE_BUFFER_SIZE-1:0] discard_store_buffer_i,
+    output logic execution_succeeded_o
 );
 
     bus32_t dcache_data_rd;
@@ -41,22 +42,28 @@ module mem
 
     logic sb_ready;
     logic sb_rsp_valid;
+    logic sb_rsp_ready;
+    logic mmio_store;
+    localparam bus32_t EXIT_ADDR = 32'h40000000;
+    localparam bus32_t OUTPUT_ADDR = 32'h40000004;
+
+    bus32_t sb_out_addr;
+    assign mmio_store = sb_rsp_valid && (sb_out_addr == EXIT_ADDR || sb_out_addr == OUTPUT_ADDR);
+    assign sb_rsp_ready = mmio_store || dcache_ready;
 
     logic request_to_dcache;
-    assign request_to_dcache = is_load || sb_rsp_valid;
+    assign request_to_dcache = (is_load && !bypass_from_sb) || mem_we;
 
     logic mem_we;
-    assign mem_we = sb_rsp_valid;
+    assign mem_we = sb_rsp_valid && !mmio_store;
 
     logic bypass_from_sb;
     bus32_t data_from_sb;
 
     logic is_collision;
-    assign is_collision = is_load && sb_rsp_valid && !bypass_from_sb; // There is a load and the store buffer is storing at the same time
+    assign is_collision = is_load && mem_we && !bypass_from_sb;
 
-    bus32_t sb_out_addr;
-
-    assign dcache_addr = sb_rsp_valid ? sb_out_addr : exe_to_mem_i.result;
+    assign dcache_addr = mem_we ? sb_out_addr : exe_to_mem_i.result;
 
     store_buffer store_buffer_inst (
         .clk_i(clk_i),
@@ -69,7 +76,7 @@ module mem
         .req_valid_i(is_store && still_alive_i),
         .req_ready_o(sb_ready),
         .rsp_valid_o(sb_rsp_valid),
-        .rsp_ready_i(dcache_ready),
+        .rsp_ready_i(sb_rsp_ready),
         .addr_o(sb_out_addr),
         .data_wr_o(dcache_wr_data),
         .store_buffer_idx_o(mem_to_wb_o.store_buffer_idx),
@@ -79,7 +86,7 @@ module mem
     );
 
 
-    new_dcache dcache_inst (
+    dcache dcache_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
         .addr_i(dcache_addr),
@@ -113,9 +120,12 @@ module mem
         .data_line_o(dmem_data_line)
     );
 
-    always_ff @(posedge clk_i) begin
-        if (sb_rsp_valid && sb_out_addr == 32'h40000000) begin
+    always_ff @(posedge clk_i or negedge rstn_i) begin
+        if (!rstn_i) begin
+            execution_succeeded_o <= 1'b0;
+        end else if (mmio_store && sb_out_addr == EXIT_ADDR) begin
             if (dcache_wr_data == 32'h1) begin
+                execution_succeeded_o <= 1'b1;
                 $display("Execution succeeded");
                 $finish();
             end
@@ -131,7 +141,7 @@ module mem
                 $display("Error");
                 $finish();
             end
-        end else if (sb_rsp_valid && sb_out_addr == 32'h40000004) begin
+        end else if (mmio_store && sb_out_addr == OUTPUT_ADDR) begin
             $display("Output: %d", dcache_wr_data);
         end
     end
@@ -160,7 +170,7 @@ module mem
     assign mem_to_wb_o.branched_pc = (exe_to_mem_i.branch_taken == 1'b1) ?
                                     exe_to_mem_i.result : '0;
 
-    assign stall_o = (is_load && !dcache_ready) || is_collision || (is_store && !sb_ready);
+    assign stall_o = (is_load && !valid_load) || (is_store && !sb_ready);
 
     always_comb begin
         case (exe_to_mem_i.instr.wb_origin)

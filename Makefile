@@ -18,30 +18,31 @@ VERILATOR_FLAGS ?= --cc --exe --trace-fst --trace-structs --trace-depth 99 -Wall
 
 # --- lectura de filelist: ignora comentarios y líneas vacías ---
 # cada línea del FILELIST debe ser la ruta a un .v / .sv
-SRCS := $(shell awk '!/^#/ && NF {print $$0}' $(FILELIST))
+SRCS := $(shell awk '!/^[[:space:]]*#/ && NF {print $$0}' $(FILELIST))
 
 # fichero ejecutable esperado (Verilator genera V$(TOP) dentro de BUILD_DIR)
-EXEC := $(BUILD_DIR)/V$(TOP)
+EXEC := $(BUILD_DIR)/V$(strip $(TOP))
 
 .PHONY: all verilate build run wave clean show-files
 
 all: $(EXEC)
 
 # Regla principal: correr Verilator y compilar con el Makefile que genera
-$(EXEC): $(FILELIST) $(SIM_MAIN)
+$(EXEC): $(lastword $(MAKEFILE_LIST)) $(FILELIST) $(SRCS) $(SIM_MAIN)
 	@echo "=== Verilating: top=$(TOP), build_dir=$(BUILD_DIR) ==="
 	@mkdir -p $(BUILD_DIR)
-	$(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build
+	$(VERILATOR) $(VERILATOR_FLAGS) -CFLAGS "$(CXXFLAGS)" -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN) --build
 	@# el flag --build compila y enlaza automáticamente en la mayoría de versiones
 	@# si tu versión de verilator no soporta --build, puedes usar:
 	@# $(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
 	@# $(MAKE) -C $(BUILD_DIR) -f V$(TOP).mk
+	@test -x "$(EXEC)" && touch "$(EXEC)"
 	@echo "=== Build finished: $(EXEC) ==="
 
 # Forzar solo la generación de la capa verilator (sin compilar) -- útil para depurar
 verilate: $(FILELIST)
 	@mkdir -p $(BUILD_DIR)
-	$(VERILATOR) $(VERILATOR_FLAGS) -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
+	$(VERILATOR) $(VERILATOR_FLAGS) -CFLAGS "$(CXXFLAGS)" -Mdir $(BUILD_DIR) --top-module $(TOP) $(SRCS) --exe $(SIM_MAIN)
 	@echo "Verilated sources are in $(BUILD_DIR)"
 
 # Ejecutar la simulación (asume que el ejecutable se creó)
@@ -58,13 +59,19 @@ wave: all
 # Muestra las fuentes leídas desde filelist (útil para depuración)
 show-files:
 	@echo "=== Files read from $(FILELIST) ==="
-	@awk '{ if ($$0 ~ /^#/ || $$0 ~ /^$$/) next; print $$0 }' $(FILELIST)
+	@printf '%s\n' $(SRCS)
 
 clean:
+	@build_dir=$$(realpath -m -- "$(BUILD_DIR)") && project_dir=$$(pwd -P) || exit 1; \
+	case "$$project_dir/" in \
+	    "$${build_dir%/}/"*) \
+	        echo "Cannot clean $(BUILD_DIR): build directory contains the project directory" >&2; \
+	        exit 1 ;; \
+	esac
 	@echo "Cleaning $(BUILD_DIR) and Verilator-generated files..."
-	-@rm -rf $(BUILD_DIR) obj_dir *.vcd *.dat *.log *.wdb csrc **/*.out **/*.program **/*.commit
-	-@find . -name "*~" -delete
+	@rm -rf -- "$(BUILD_DIR)"
+	@rm -f -- trace.fst memory_dump.txt kanata_dbg.log
 	@echo "Clean done."
 
 # Si quieres pasar banderas extra al compilador, úsalo así:
-#   make CXXFLAGS="-g -O0 -DDEBUG" run
+#   make -B CXXFLAGS="-g -DDEBUG" all

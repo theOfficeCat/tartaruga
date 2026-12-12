@@ -24,7 +24,7 @@ module icache
     localparam int WORDS_PER_LINE = 16;
     localparam int OFFSET_BITS = 2 + $clog2(WORDS_PER_LINE);
     localparam int TAG_BITS = 32 - INDEX_BITS - OFFSET_BITS;
-    localparam int LRU_COUNTER_BITS = $clog2(ASSOCIATIVITY);
+    localparam int WAY_BITS = $clog2(ASSOCIATIVITY);
     localparam int WORD_SEL_BITS = $clog2(WORDS_PER_LINE);
 
     typedef struct {
@@ -34,7 +34,7 @@ module icache
     } cache_line_t;
 
     cache_line_t cache_mem[NUM_SETS][ASSOCIATIVITY];
-    logic [LRU_COUNTER_BITS-1:0] lru_counter[NUM_SETS];
+    logic [WAY_BITS-1:0] lru_way[NUM_SETS];
 
     logic [INDEX_BITS-1:0] index;
     logic [TAG_BITS-1:0] tag_in;
@@ -46,11 +46,10 @@ module icache
 
     bus32_t line_aligned_addr;
     assign line_aligned_addr = {pc_i[31:OFFSET_BITS], {OFFSET_BITS{1'b0}}};
-    assign mem_pc_o = line_aligned_addr;
 
     logic hit;
     logic [ASSOCIATIVITY-1:0] hit_way;
-    logic [LRU_COUNTER_BITS-1:0] hit_way_sel;
+    logic [WAY_BITS-1:0] hit_way_sel;
 
     always_comb begin
         hit = 1'b0;
@@ -61,7 +60,7 @@ module icache
             if (cache_mem[index][i].valid && (cache_mem[index][i].tag == tag_in)) begin
                 hit = 1'b1;
                 hit_way[i] = 1'b1;
-                hit_way_sel = i[LRU_COUNTER_BITS-1:0];
+                hit_way_sel = i[WAY_BITS-1:0];
             end
         end
     end
@@ -70,10 +69,11 @@ module icache
     assign valid_o = hit;
 
     logic pending_req; // track if a request is pending
-    logic [INDEX_BITS-1:0] pending_index;
-    logic [TAG_BITS-1:0] pending_tag;
+    logic held_req;
+    bus32_t held_addr;
 
-    assign req_valid_o = (~hit && ~pending_req);
+    assign req_valid_o = !pending_req && (held_req || !hit);
+    assign mem_pc_o = held_req ? held_addr : line_aligned_addr;
     assign rsp_ready_o = 1'b1; // always ready to accept response
 
     instruction_t received_line[WORDS_PER_LINE];
@@ -87,72 +87,55 @@ module icache
     always_ff @(posedge clk_i or negedge rstn_i) begin
         if (!rstn_i) begin
             pending_req <= 1'b0;
-            pending_index <= '0;
-            pending_tag <= '0;
+            held_req <= 1'b0;
+            held_addr <= '0;
 
             for (int i = 0; i < NUM_SETS; i++) begin
+                lru_way[i] <= '0;
                 for (int j = 0; j < ASSOCIATIVITY; j++) begin
                     cache_mem[i][j].valid <= 1'b0;
                     cache_mem[i][j].tag <= '0;
                     for (int k = 0; k < WORDS_PER_LINE; k++) begin
                         cache_mem[i][j].data[k] <= '0;
                     end
-                    lru_counter[i] <= j[LRU_COUNTER_BITS-1:0];
                 end
             end
         end else begin
-            if (req_valid_o && req_ready_i) begin
-                pending_req <= 1'b1;
-                pending_index <= index;
-                pending_tag <= tag_in;
-            end else if (rsp_valid_i) begin
-                pending_req <= 1'b0;
-            end
-
-            if (hit) begin
-                logic [LRU_COUNTER_BITS-1:0] old_lru;
-                old_lru = lru_counter[index];
-
-                for (int i = 0; i < ASSOCIATIVITY; i++) begin
-                    if (i[LRU_COUNTER_BITS-1:0] == hit_way_sel) begin
-                        lru_counter[index] <= '0;
-                    end else if (lru_counter[index] < old_lru) begin
-                        lru_counter[index] <= lru_counter[index] + 1'b1;
-                    end
-                end
+            if (req_valid_o) begin
+                held_req <= !req_ready_i;
+                held_addr <= mem_pc_o;
             end
 
             if (rsp_valid_i) begin
-                logic [LRU_COUNTER_BITS-1:0] lru_way;
+                pending_req <= 1'b0;
+            end else if (req_valid_o && req_ready_i) begin
+                pending_req <= 1'b1;
+            end
+
+            if (hit) begin
+                // In a two-way set, the other way is now least recently used.
+                lru_way[index] <= ~hit_way_sel;
+            end
+
+            if (rsp_valid_i) begin
+                logic [WAY_BITS-1:0] fill_way;
                 logic [INDEX_BITS-1:0] rsp_index;
                 logic [TAG_BITS-1:0] rsp_tag;
 
                 rsp_index = rsp_mem_addr_i[OFFSET_BITS + INDEX_BITS - 1 : OFFSET_BITS];
                 rsp_tag = rsp_mem_addr_i[31 : OFFSET_BITS + INDEX_BITS];
 
-                lru_way = '0;
-                for (int i = 0; i < ASSOCIATIVITY; i++) begin
-                    if (lru_counter[rsp_index] == (LRU_COUNTER_BITS)'(ASSOCIATIVITY-1)) begin
-                        lru_way = i[LRU_COUNTER_BITS-1:0];
-                    end
-                end
+                // A concurrent hit in this set makes the other way the victim.
+                fill_way = (hit && index == rsp_index) ? ~hit_way_sel : lru_way[rsp_index];
 
-                cache_mem[rsp_index][lru_way].valid <= 1'b1;
-                cache_mem[rsp_index][lru_way].tag <= rsp_tag;
+                cache_mem[rsp_index][fill_way].valid <= 1'b1;
+                cache_mem[rsp_index][fill_way].tag <= rsp_tag;
 
                 for (int k = 0; k < WORDS_PER_LINE; k++) begin
-                    cache_mem[rsp_index][lru_way].data[k] <= received_line[k];
+                    cache_mem[rsp_index][fill_way].data[k] <= received_line[k];
                 end
 
-                for (int i = 0; i < ASSOCIATIVITY; i++) begin
-                    if (i[LRU_COUNTER_BITS-1:0] == lru_way) begin
-                        lru_counter[rsp_index] <= '0;
-                    end else if (lru_counter[rsp_index] <
-                               (LRU_COUNTER_BITS)'(ASSOCIATIVITY-1)) begin
-                        lru_counter[rsp_index] <=
-                            lru_counter[rsp_index] + 1'b1;
-                    end
-                end
+                lru_way[rsp_index] <= ~fill_way;
             end
         end
     end

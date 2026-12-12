@@ -1,4 +1,4 @@
-TOP       := tb_new_dcache
+TOP       := tb_dcache
 OBJ_DIR   := obj_dir
 EXE       := $(OBJ_DIR)/V$(TOP)
 
@@ -7,8 +7,8 @@ VERILATOR := verilator
 SV_SRCS := \
 	../../../includes/tartaruga_pkg.sv \
 	../../../includes/riscv_pkg.sv \
-	../new_dcache.sv \
-	tb_new_dcache.sv
+	../dcache.sv \
+	tb_dcache.sv
 
 VERILATOR_FLAGS := \
 	--binary \
@@ -25,14 +25,15 @@ VERILATOR_FLAGS := \
 
 all: run
 
-$(EXE): $(SV_SRCS)
-	$(VERILATOR) $(VERILATOR_FLAGS) $(SV_SRCS)
-	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
+$(EXE): Makefile $(SV_SRCS)
+	$(VERILATOR) $(VERILATOR_FLAGS) --Mdir "$(OBJ_DIR)" $(SV_SRCS)
+	@test -x "$(EXE)" && touch "$(EXE)"
 
 run: $(EXE)
-	./$(EXE)
+	"$(abspath $(EXE))"
 
 clean:
-	rm -rf $(OBJ_DIR) *.vcd
+	rm -rf -- "$(OBJ_DIR)"
+	rm -f -- wave.fst
 
 .PHONY: all run clean

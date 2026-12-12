@@ -6,8 +6,8 @@ VERILATOR := verilator
 
 SV_SRCS := \
 	../../../includes/tartaruga_pkg.sv \
-	../imem_wrapper.sv \
-	tb_imem_wrapper.sv
+	tb_imem_wrapper.sv \
+	../imem_wrapper.sv
 
 VERILATOR_FLAGS := \
 	--binary \
@@ -24,14 +24,15 @@ VERILATOR_FLAGS := \
 
 all: run
 
-$(EXE): $(SV_SRCS)
-	$(VERILATOR) $(VERILATOR_FLAGS) $(SV_SRCS)
-	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
+$(EXE): Makefile $(SV_SRCS)
+	$(VERILATOR) $(VERILATOR_FLAGS) --Mdir "$(OBJ_DIR)" $(SV_SRCS)
+	@test -x "$(EXE)" && touch "$(EXE)"
 
 run: $(EXE)
-	./$(EXE)
+	"$(abspath $(EXE))"
 
 clean:
-	rm -rf $(OBJ_DIR) *.vcd
+	rm -rf -- "$(OBJ_DIR)"
+	rm -f -- wave.fst
 
 .PHONY: all run clean

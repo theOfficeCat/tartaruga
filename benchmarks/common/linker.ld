@@ -8,12 +8,15 @@ SECTIONS {
 	}
 	.bss : ALIGN(4K) {
 		PROVIDE(bss_start = .);
-		*(.bss);
+		*(.bss .bss.* .sbss .sbss.*);
+		*(COMMON);
+		. = ALIGN(4);
+		PROVIDE(bss_end = .);
+		. = ALIGN(16);
 		. += 4096;
 		PROVIDE(stack_top = .);
 		. += 4096;
 		PROVIDE(global_pointer = .);
-		PROVIDE(bss_end = .);
 	}
 	.rodata : ALIGN(4K) {
 		*(.rodata);

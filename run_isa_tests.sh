@@ -1,48 +1,57 @@
 #!/bin/bash
 
-rm -rf assembled_tests
-mkdir assembled_tests
+CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1
 
-cp riscv-tests/isa/rv32ui-p* assembled_tests
-cp riscv-tests/isa/rv32um-p* assembled_tests
-rm assembled_tests/*.dump
-rm assembled_tests/*.commit
-rm assembled_tests/*.kanata
+unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ld_st" "st_ld" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
+test_files=()
+for suite in rv32ui rv32um; do
+    before=${#test_files[@]}
+    for test in riscv-tests/isa/"$suite"-p-*; do
+        if [[ ! -f $test || ${test##*/} == *.* ]]; then
+            continue
+        fi
+        for unsup in "${unsupported[@]}"; do
+            if [[ ${test##*-p-} == "$unsup" ]]; then
+                continue 2
+            fi
+        done
+        test_files+=("$test")
+    done
+    if [ "${#test_files[@]}" -eq "$before" ]; then
+        echo "No supported $suite test binaries found in riscv-tests/isa" >&2
+        exit 1
+    fi
+done
 
-rm -rf to_run
-mkdir to_run
-
-unsupported=( "fence_i" "lb" "lbu" "lh" "lhu" "ma_data" "sb" "sh" "mulh" "mulhu" "mulhsu" "div" "divu" "rem" "remu" )
+launcher="$PWD/run_tartaruga.sh"
+run_dir=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$run_dir"' EXIT
 
 failed_tests=()  # array para guardar los fallidos
+test_timeout=${ISA_TEST_TIMEOUT:-30s}
 
-for test in assembled_tests/rv32u*-p-*;
-do
-    supported=1
-
-    # Extrae la instrucción (parte después del último '-')
-    instr="${test##*-}"
-
-    for unsup in "${unsupported[@]}";
-    do
-        if [ "$instr" = "$unsup" ]; then
-            supported=0
-            break
+for test in "${test_files[@]}"; do
+    test_name=${test##*/}
+    ln -s -- "$PWD/$test" "$run_dir/$test_name" || exit 1
+    tmp_file="$run_dir/simulator.log"
+    error_file="$run_dir/simulator.err"
+    run_status=0
+    (cd -- "$run_dir" && GEN_TRACE=0 timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> "$error_file" ||
+        run_status=$?
+    if [ "$run_status" -eq 0 ] && grep -q "^Execution succeeded$" "$tmp_file"; then
+        echo "✅ test $test succeeded"
+    else
+        echo "❌ test $test failed"
+        if [ "$run_status" -eq 124 ]; then
+            echo "   timed out after $test_timeout"
         fi
-    done
-
-    if [ $supported -eq 1 ]; then
-        tmp_file=$(mktemp)
-        ./run_tartaruga.sh "$test" > "$tmp_file" 2> /dev/null
-
-        if grep -q "Execution succeeded" "$tmp_file"; then
-            echo "✅ test $test succeeded"
-        else
-            echo "❌ test $test failed"
-            failed_tests+=("$test")
+        if [ -s "$tmp_file" ]; then
+            tail -n 10 -- "$tmp_file"
         fi
-
-        rm -f "$tmp_file"
+        if [ -s "$error_file" ]; then
+            tail -n 10 -- "$error_file" >&2
+        fi
+        failed_tests+=("$test")
     fi
 done
 
@@ -54,14 +63,11 @@ echo "Total failed tests: $total_failed"
 if [ "$total_failed" -gt 0 ]; then
     echo "Failed test list:"
     for f in "${failed_tests[@]}"; do
-        if (echo $f | grep -Eq "lw"); then
-            echo "  - $f (data segment unsupported when loading binaries on runtime)"
-	    ((total_failed--))
-        else
-            echo "  - $f"
-        fi
+        echo "  - $f"
     done
 fi
 echo "==============================="
 
-exit $total_failed
+if [ "$total_failed" -gt 0 ]; then
+    exit 1
+fi

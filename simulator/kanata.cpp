@@ -1,8 +1,7 @@
-#include <iterator>
-#include <svdpi.h>
-#include <iostream>
+#include "Vtop__Dpi.h"
 #include <iomanip>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <string>
 
@@ -15,7 +14,6 @@ enum Kanata_Stages {
     EXECUTE,
     MEMORY,
     WRITEBACK,
-    COMMIT,
     NONE
 };
 
@@ -25,31 +23,75 @@ std::map<int, std::string> stage_to_str = {
     {EXECUTE, "Execute"},
     {MEMORY, "Memory"},
     {WRITEBACK, "Writeback"},
-    {COMMIT, "Commit"},
     {NONE, "None"}
 };
 
+static const char stage_names[] = {'F', 'D', 'E', 'M', 'W'};
 std::map <int, Kanata_Stages> instruction_stage;
+static int next_retire_id;
 
-extern "C" void init_kanata(std::string path) {
-    kanata_file = std::ofstream(path);
+static Kanata_Stages current_stage(int id) {
+    const auto entry = instruction_stage.find(id);
+    return entry == instruction_stage.end() ? NONE : entry->second;
+}
+
+static bool advance_stage(int id, bool valid, Kanata_Stages stage) {
+    auto entry = instruction_stage.find(id);
+    if (!valid || entry == instruction_stage.end() || entry->second >= stage)
+        return false;
+
+    kanata_file << "E\t" << id << "\t0\t" << stage_names[entry->second] << '\n';
+    kanata_file << "S\t" << id << "\t0\t" << stage_names[stage] << '\n';
+    entry->second = stage;
+    return true;
+}
+
+static void end_instruction(int id, Kanata_Stages stage, bool flushed) {
+    kanata_file << "E\t" << id << "\t0\t" << stage_names[stage] << '\n';
+    kanata_file << "R\t" << id << '\t' << (flushed ? 0 : next_retire_id++)
+                << '\t' << (flushed ? 1 : 0) << '\n';
+}
+
+static void flush_instructions() {
+    for (const auto& [id, stage] : instruction_stage)
+        end_instruction(id, stage, true);
+    instruction_stage.clear();
+}
+
+extern "C" bool init_kanata(const std::string &path) {
+    kanata_file.open(path);
+    if (!kanata_file) {
+        std::cerr << "Could not open Kanata log: " << path << '\n';
+        return false;
+    }
+
+    kanata_dbg_file.open("kanata_dbg.log");
+    if (!kanata_dbg_file) {
+        std::cerr << "Could not open Kanata debug log: kanata_dbg.log\n";
+        return false;
+    }
 
     kanata_file << "Kanata\t0004" << std::endl;
     kanata_file << "C=\t0" << std::endl;
 
     instruction_stage.clear();
+    next_retire_id = 0;
 
-    kanata_dbg_file = std::ofstream("kanata_dbg.log");
     kanata_dbg_file << "Kanata Debug Log" << std::endl;
+    if (!kanata_file)
+        std::cerr << "Could not write Kanata log: " << path << '\n';
+    if (!kanata_dbg_file)
+        std::cerr << "Could not write Kanata debug log: kanata_dbg.log\n";
+    return kanata_file && kanata_dbg_file;
 }
 
 extern "C" void print_kanata(
-    bool valid_fetch,
-    bool valid_decode,
-    bool valid_execute,
-    bool valid_memory,
-    bool valid_writeback,
-    bool valid_commit,
+    svLogic valid_fetch,
+    svLogic valid_decode,
+    svLogic valid_execute,
+    svLogic valid_memory,
+    svLogic valid_writeback,
+    svLogic valid_commit,
 
     int id_fetch,
     int id_decode,
@@ -61,141 +103,67 @@ extern "C" void print_kanata(
     int pc_decode,
     int instr_decode,
 
-    bool flush
+    svLogic flush
 ) {
-    kanata_file << "C\t1" << std::endl;
+    kanata_file << "C\t1\n";
 
-    kanata_dbg_file << "----------------------------------------" << std::endl;
+    kanata_dbg_file << "----------------------------------------\n"
+                    << "Cycle Update:\n";
 
-    kanata_dbg_file << "Cycle Update:" << std::endl;
+    const auto prev_curr_fetch = current_stage(id_fetch);
+    const auto prev_curr_decode = current_stage(id_decode);
+    const auto prev_curr_execute = current_stage(id_execute);
+    const auto prev_curr_memory = current_stage(id_memory);
+    const auto prev_curr_writeback = current_stage(id_writeback);
+    const auto prev_curr_commit = current_stage(id_commit);
 
-    int prev_curr_fetch = instruction_stage.find(id_fetch) != instruction_stage.end() ? instruction_stage[id_fetch] : NONE;
-    int prev_curr_decode = instruction_stage.find(id_decode) != instruction_stage.end() ? instruction_stage[id_decode] : NONE;
-    int prev_curr_execute = instruction_stage.find(id_execute) != instruction_stage.end() ? instruction_stage[id_execute] : NONE;
-    int prev_curr_memory = instruction_stage.find(id_memory) != instruction_stage.end() ? instruction_stage[id_memory] : NONE;
-    int prev_curr_writeback = instruction_stage.find(id_writeback) != instruction_stage.end() ? instruction_stage[id_writeback] : NONE;
-    int prev_curr_commit = instruction_stage.find(id_commit) != instruction_stage.end() ? instruction_stage[id_commit] : NONE;
-
-    kanata_dbg_file << "  Fetch ID: " << id_fetch << " Prev Stage: " << stage_to_str[prev_curr_fetch] << " Valid: " << valid_fetch << std::endl;
-    kanata_dbg_file << "  Decode ID: " << id_decode << " Prev Stage: " << stage_to_str[prev_curr_decode] << " Valid: " << valid_decode << std::endl;
+    kanata_dbg_file << "  Fetch ID: " << id_fetch << " Prev Stage: " << stage_to_str[prev_curr_fetch] << " Valid: " << (valid_fetch == sv_1) << '\n';
+    kanata_dbg_file << "  Decode ID: " << id_decode << " Prev Stage: " << stage_to_str[prev_curr_decode] << " Valid: " << (valid_decode == sv_1) << '\n';
     kanata_dbg_file << "  \t PC: " << std::hex << std::setfill('0')
                    << "0x" << std::setw(8) << pc_decode
                    << " Instr: "
-                   << "0x" << std::setw(8) << instr_decode << std::dec << std::endl;
-    kanata_dbg_file << "  Execute ID: " << id_execute << " Prev Stage: " << stage_to_str[prev_curr_execute] << " Valid: " << valid_execute << std::endl;
-    kanata_dbg_file << "  Memory ID: " << id_memory << " Prev Stage: " << stage_to_str[prev_curr_memory] << " Valid: " << valid_memory << std::endl;
-    kanata_dbg_file << "  Writeback ID: " << id_writeback << " Prev Stage: " << stage_to_str[prev_curr_writeback] << " Valid: " << valid_writeback << std::endl;
-    kanata_dbg_file << "  Commit ID: " << id_commit << " Prev Stage: " << stage_to_str[prev_curr_commit] << " Valid: " << valid_commit << std::endl;
+                   << "0x" << std::setw(8) << instr_decode << std::dec << '\n';
+    kanata_dbg_file << "  Execute ID: " << id_execute << " Prev Stage: " << stage_to_str[prev_curr_execute] << " Valid: " << (valid_execute == sv_1) << '\n';
+    kanata_dbg_file << "  Memory ID: " << id_memory << " Prev Stage: " << stage_to_str[prev_curr_memory] << " Valid: " << (valid_memory == sv_1) << '\n';
+    kanata_dbg_file << "  Writeback ID: " << id_writeback << " Prev Stage: " << stage_to_str[prev_curr_writeback] << " Valid: " << (valid_writeback == sv_1) << '\n';
+    kanata_dbg_file << "  Commit ID: " << id_commit << " Prev Stage: " << stage_to_str[prev_curr_commit] << " Valid: " << (valid_commit == sv_1) << "\n\n";
+    kanata_dbg_file << "  Flush: " << (flush == sv_1) << '\n';
 
-    kanata_dbg_file << std::endl;
-
-    kanata_dbg_file << "  Flush: " << flush << std::endl;
-
-    if (flush) {
-        for (auto const& [id, stage] : instruction_stage) {
-            if (stage != COMMIT && (stage != NONE) && !(stage == WRITEBACK && id == id_commit)) {
-                kanata_file << "E\t" << id << "\t0\t";
-                switch (stage) {
-                    case FETCH:
-                        kanata_file << "F" << std::endl;
-                        break;
-                    case DECODE:
-                        kanata_file << "D" << std::endl;
-                        break;
-                    case EXECUTE:
-                        kanata_file << "E" << std::endl;
-                        break;
-                    case MEMORY:
-                        kanata_file << "M" << std::endl;
-                        break;
-                    case WRITEBACK:
-                        kanata_file << "W" << std::endl;
-                        break;
-                    default:
-                        break;
-                }
-                kanata_file << "R\t" << id << "\t0\t" << 1 << std::endl;
-            }
-            else if (stage == WRITEBACK && id == id_commit) {
-                kanata_file << "E\t" << id << "\t0\tW" << std::endl;
-                kanata_file << "R\t" << id << "\t0\t" << 0 << std::endl;
-            }
-            else if (stage == NONE) {
-                kanata_file << "R\t" << id << "\t0\t" << 1 << std::endl;
-            }
-        }
-
-        instruction_stage.clear();
-    }
-    else {
-        // FETCH
-        if (prev_curr_fetch != FETCH) {
-            kanata_file << "I\t" << id_fetch << "\t" << id_fetch << "\t0" << std::endl;
-            kanata_file << "S\t" << id_fetch << "\t0\t" << "F" << std::endl;
-        }
-
-        // DECODE
-        if (prev_curr_decode != DECODE && valid_decode && prev_curr_decode != NONE) {
-            kanata_file << "E\t" << id_decode << "\t0\t" << "F" << std::endl;
-            kanata_file << "S\t" << id_decode << "\t0\t" << "D" << std::endl;
-
-            kanata_file << "L\t" << id_decode << "\t0\t"
-                        << std::hex << std::setfill('0')
-                        << "0x" << std::setw(8) << pc_decode << " "
-                        << "0x" << std::setw(8) << instr_decode << std::dec << std::endl;
-        }
-
-        // EXECUTE
-        if (prev_curr_execute != EXECUTE && valid_execute && prev_curr_execute != NONE) {
-            kanata_file << "E\t" << id_execute << "\t0\t" << "D" << std::endl;
-            kanata_file << "S\t" << id_execute << "\t0\t" << "E" << std::endl;
-        }
-
-        // MEMORY
-        if (prev_curr_memory != MEMORY && valid_memory && prev_curr_memory != NONE) {
-            kanata_file << "E\t" << id_memory << "\t0\t" << "E" << std::endl;
-            kanata_file << "S\t" << id_memory << "\t0\t" << "M" << std::endl;
-        }
-
-        // WRITEBACK
-        if (prev_curr_writeback != WRITEBACK && valid_writeback && prev_curr_writeback != NONE) {
-            kanata_file << "E\t" << id_writeback << "\t0\t" << "M" << std::endl;
-            kanata_file << "S\t" << id_writeback << "\t0\t" << "W" << std::endl;
-        }
-
-        // COMMIT
-        if (prev_curr_commit != COMMIT && valid_commit && prev_curr_commit != NONE) {
-            kanata_file << "E\t" << id_commit << "\t0\t" << "W" << std::endl;
-            kanata_file << "R\t" << id_commit << "\t0\t" << 0 << std::endl;
-
-            instruction_stage.erase(id_commit);
-        }
-
-        instruction_stage[id_fetch] = FETCH;
-
-        if (valid_decode && prev_curr_decode != NONE)
-            instruction_stage[id_decode] = DECODE;
-        else if (prev_curr_decode == NONE)
-            instruction_stage[id_decode] = NONE;
-
-        if (valid_execute && prev_curr_execute != NONE)
-            instruction_stage[id_execute] = EXECUTE;
-        else if (prev_curr_execute == NONE)
-            instruction_stage[id_execute] = NONE;
-
-        if (valid_memory && prev_curr_memory != NONE)
-            instruction_stage[id_memory] = MEMORY;
-        else if (prev_curr_memory == NONE)
-            instruction_stage[id_memory] = NONE;
-
-        if (valid_writeback && prev_curr_writeback != NONE)
-            instruction_stage[id_writeback] = WRITEBACK;
-        else if (prev_curr_writeback == NONE)
-            instruction_stage[id_writeback] = NONE;
+    if (valid_commit == sv_1 && prev_curr_commit != NONE) {
+        end_instruction(id_commit, prev_curr_commit, false);
+        instruction_stage.erase(id_commit);
     }
 
+    if (flush == sv_1) {
+        flush_instructions();
+        return;
+    }
+
+    if (valid_fetch == sv_1 && prev_curr_fetch == NONE) {
+        instruction_stage.emplace(id_fetch, FETCH);
+        kanata_file << "I\t" << id_fetch << '\t' << id_fetch << "\t0\n";
+        kanata_file << "S\t" << id_fetch << "\t0\tF\n";
+    }
+
+    if (advance_stage(id_decode, valid_decode == sv_1, DECODE)) {
+        kanata_file << "L\t" << id_decode << "\t0\t"
+                    << std::hex << std::setfill('0')
+                    << "0x" << std::setw(8) << pc_decode << " "
+                    << "0x" << std::setw(8) << instr_decode << std::dec << '\n';
+    }
+
+    advance_stage(id_execute, valid_execute == sv_1, EXECUTE);
+    advance_stage(id_memory, valid_memory == sv_1, MEMORY);
+    advance_stage(id_writeback, valid_writeback == sv_1, WRITEBACK);
 }
 
-extern "C" void close_kanata() {
+extern "C" bool close_kanata(const std::string &path) {
+    flush_instructions();
     kanata_file.close();
+    kanata_dbg_file.close();
+    if (!kanata_file)
+        std::cerr << "Could not write Kanata log: " << path << '\n';
+    if (!kanata_dbg_file)
+        std::cerr << "Could not write Kanata debug log: kanata_dbg.log\n";
+    return kanata_file && kanata_dbg_file;
 }

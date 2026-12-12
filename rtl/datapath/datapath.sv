@@ -31,7 +31,9 @@ module datapath
 (
     input logic clk_i,
     input logic rstn_i,
-    output logic commit_valid_o
+    input bus32_t reset_pc_i,
+    output logic commit_valid_o,
+    output logic execution_succeeded_o
 );
     logic commit_valid;
     bus32_t commit_pc;
@@ -67,6 +69,7 @@ module datapath
     fetch fetch_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .reset_pc_i(reset_pc_i),
         .taken_branch_i(commit_branch_taken),
         .new_pc_i(commit_new_pc),
         .stall_i(stall_fetch),
@@ -256,6 +259,8 @@ module datapath
     always_ff @(negedge rstn_i, posedge clk_i) begin
         if (~rstn_i) begin
             decode_to_exe_q <= '0;
+        end else if (commit_branch_taken) begin
+            decode_to_exe_q <= NOP_INSTR;
         end else begin
             if (!stall) begin
                 //if (exe_to_mem_d.branch_taken == 1'b1) begin
@@ -277,6 +282,8 @@ module datapath
     exe exe_inst (
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .flush_i(commit_branch_taken),
+        .stall_i(stall_from_mem),
         .decode_to_exe_i(decode_to_exe_q),
         .rs1_decoded(decode_to_exe_d.instr.addr_rs1),
         .rs2_decoded(decode_to_exe_d.instr.addr_rs2),
@@ -285,7 +292,7 @@ module datapath
     );
 
     always_ff @(negedge rstn_i, posedge clk_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || commit_branch_taken) begin
             exe_to_mem_q <= '0;
         end else begin
             if (!stall_from_mem) begin
@@ -310,11 +317,12 @@ module datapath
         .still_alive_i(still_alive),
         .commited_store_buffer_i(commit_store_to_mem),
         .commited_store_buffer_idx_i(commit_store_buffer_idx),
-        .discard_store_buffer_i(discard_store_buffer)
+        .discard_store_buffer_i(discard_store_buffer),
+        .execution_succeeded_o(execution_succeeded_o)
     );
 
     always_ff @(negedge rstn_i, posedge clk_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || commit_branch_taken) begin
             mem_to_wb_q <= '0;
         end else begin
             mem_to_wb_q <= mem_to_wb_d;

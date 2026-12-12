@@ -3,6 +3,8 @@ module exe
 (
     input logic clk_i,
     input logic rstn_i,
+    input logic flush_i,
+    input logic stall_i,
     input decode_to_exe_t decode_to_exe_i,
     input reg_addr_t rs1_decoded,
     input reg_addr_t rs2_decoded,
@@ -15,11 +17,11 @@ module exe
     decode_to_exe_t exe_pipe_d [MAX_EXE_STAGES - 1:0];
 
     always_ff @(posedge clk_i or negedge rstn_i) begin
-        if (~rstn_i) begin
+        if (~rstn_i || flush_i) begin
             for (int i = 0; i < MAX_EXE_STAGES; ++i) begin
                 exe_pipe_q[i] <= NOP_INSTR;
             end
-        end else begin
+        end else if (!stall_i) begin
             for (int i = 0; i < MAX_EXE_STAGES; ++i) begin
                 exe_pipe_q[i] <= exe_pipe_d[i];
             end
@@ -35,11 +37,12 @@ module exe
 
         exe_pipe_d[0] = NOP_INSTR;
 
-        if (exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages].valid == 1'b1) begin
-            stall_o = 1'b1;
-        end
-        else begin
-            exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages] = decode_to_exe_i;
+        if (decode_to_exe_i.valid) begin
+            if (exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages].valid) begin
+                stall_o = 1'b1;
+            end else begin
+                exe_pipe_d[MAX_EXE_STAGES - decode_to_exe_i.instr.exe_stages] = decode_to_exe_i;
+            end
         end
     end
 
@@ -63,6 +66,7 @@ module exe
     mul mul_inst(
         .clk_i(clk_i),
         .rstn_i(rstn_i),
+        .stall_i(stall_i),
         .data_rs1_i(alu_data_rs1),
         .data_rs2_i(alu_data_rs2),
         .data_rd_o(res_mul)
@@ -81,5 +85,8 @@ module exe
     assign exe_to_mem_o.instr = exe_pipe_d[MAX_EXE_STAGES-1].instr;
     assign exe_to_mem_o.valid = exe_pipe_d[MAX_EXE_STAGES-1].valid;
     assign exe_to_mem_o.data_rs2 = exe_pipe_d[MAX_EXE_STAGES-1].data_rs2;
-    assign exe_to_mem_o.result = (exe_pipe_d[MAX_EXE_STAGES-1].instr.is_mul == 1'b1) ? res_mul : res_alu;
+    logic indirect_jump;
+    assign indirect_jump = exe_to_mem_o.instr.jump_kind == JUMP && exe_to_mem_o.instr.rs1_or_pc == RS1;
+    assign exe_to_mem_o.result = exe_to_mem_o.instr.is_mul ? res_mul :
+                                 indirect_jump ? {res_alu[31:1], 1'b0} : res_alu;
 endmodule

@@ -36,7 +36,7 @@ for test in "${test_files[@]}"; do
     tmp_file="$run_dir/simulator.log"
     error_file="$run_dir/simulator.err"
     run_status=0
-    (cd -- "$run_dir" && timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> "$error_file" ||
+    (cd -- "$run_dir" && GEN_TRACE=0 timeout --kill-after=1s "$test_timeout" "$launcher" "$test_name") > "$tmp_file" 2> "$error_file" ||
         run_status=$?
     if [ "$run_status" -eq 0 ] && grep -q "^Execution succeeded$" "$tmp_file"; then
         echo "✅ test $test succeeded"

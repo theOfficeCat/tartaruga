@@ -59,7 +59,7 @@ module dmem_wrapper
             end
 
             // Load new request
-            req_valid_pipe[0] <= req_valid_i;
+            req_valid_pipe[0] <= req_valid_i && req_ready_o;
             req_addr_pipe[0] <= addr_i;
             we_pipe[0] <= we_i;
             data_wr_pipe[0] <= data_wr_i;

@@ -52,7 +52,7 @@ module mem
     assign sb_rsp_ready = mmio_store || dcache_ready;
 
     logic request_to_dcache;
-    assign request_to_dcache = is_load || mem_we;
+    assign request_to_dcache = (is_load && !bypass_from_sb) || mem_we;
 
     logic mem_we;
     assign mem_we = sb_rsp_valid && !mmio_store;
@@ -166,7 +166,7 @@ module mem
     assign mem_to_wb_o.branched_pc = (exe_to_mem_i.branch_taken == 1'b1) ?
                                     exe_to_mem_i.result : '0;
 
-    assign stall_o = (is_load && !dcache_ready) || is_collision || (is_store && !sb_ready);
+    assign stall_o = (is_load && !valid_load) || (is_store && !sb_ready);
 
     always_comb begin
         case (exe_to_mem_i.instr.wb_origin)

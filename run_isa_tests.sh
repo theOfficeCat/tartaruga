@@ -45,6 +45,9 @@ for test in "${test_files[@]}"; do
         if [ "$run_status" -eq 124 ]; then
             echo "   timed out after $test_timeout"
         fi
+        if [ -s "$tmp_file" ]; then
+            tail -n 10 -- "$tmp_file"
+        fi
         if [ -s "$error_file" ]; then
             tail -n 10 -- "$error_file" >&2
         fi

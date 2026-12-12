@@ -6,8 +6,8 @@ VERILATOR := verilator
 
 SV_SRCS := \
 	../../../includes/tartaruga_pkg.sv \
-	../imem_wrapper.sv \
-	tb_imem_wrapper.sv
+	tb_imem_wrapper.sv \
+	../imem_wrapper.sv
 
 VERILATOR_FLAGS := \
 	--binary \

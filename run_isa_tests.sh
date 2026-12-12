@@ -1,5 +1,7 @@
 #!/bin/bash
 
+CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1
+
 test_files=()
 for suite in rv32ui rv32um; do
     suite_has_tests=0

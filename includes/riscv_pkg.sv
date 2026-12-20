@@ -59,7 +59,10 @@ package riscv_pkg;
     } f3_branch_t;
 
     typedef enum logic [2:0] {
-        F3_MUL      = 3'b000
+        F3_MUL    = 3'b000,
+        F3_MULH   = 3'b001,
+        F3_MULHSU = 3'b010,
+        F3_MULHU  = 3'b011
     } f3_mul_t;
 
     typedef enum logic [6:0] {

@@ -1,4 +1,4 @@
 [submodule "riscv-arch-test"]
 	path = riscv-arch-test
 	url = https://github.com/theOfficeCat/riscv-arch-test.git
-	branch = tartaruga-fences
+	branch = tartaruga-act4

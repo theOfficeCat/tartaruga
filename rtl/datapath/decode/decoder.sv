@@ -114,19 +114,22 @@ module decoder
                 instr_decoded_o.store_to_mem = 1'b0;
                 instr_decoded_o.jump_kind = BNONE;
 
-                case (instr_i.rtype.func3)
-                    F3_ADD_SUB: begin // F3_MUL also
+                if (instr_i.rtype.func7 == F7_MUL) begin
+                    case (instr_i.rtype.func3)
+                        F3_MUL, F3_MULH, F3_MULHSU, F3_MULHU: begin
+                            instr_decoded_o.is_mul = 1'b1;
+                            instr_decoded_o.exe_stages = EXE_STAGES_MULT;
+                        end
+                        default: illegal_instr = 1'b1;
+                    endcase
+                end else case (instr_i.rtype.func3)
+                    F3_ADD_SUB: begin
                         case (instr_i.rtype.func7)
                             F7_ALU_NORMAL: begin
                                 instr_decoded_o.alu_op = ADD;
                             end
                             F7_ALU_MODIFIED: begin
                                 instr_decoded_o.alu_op = SUB;
-                            end
-                            F7_MUL: begin
-                                instr_decoded_o.alu_op = ADD;
-                                instr_decoded_o.is_mul = 1'b1;
-                                instr_decoded_o.exe_stages = EXE_STAGES_MULT;
                             end
                             default: begin
                                 illegal_instr = 1'b1;

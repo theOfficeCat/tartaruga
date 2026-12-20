@@ -1,20 +1,25 @@
 module mul
     import tartaruga_pkg::*;
+    import riscv_pkg::*;
 (
     input logic clk_i,
     input logic rstn_i,
     input logic stall_i,
+    input logic [2:0] funct3_i,
     input bus32_t data_rs1_i,
     input bus32_t data_rs2_i,
     output bus32_t data_rd_o
 );
 
+    logic signed [32:0] lhs, rhs;
+    logic [63:0] product;
     bus32_t result;
 
-    assign result = data_rs1_i*data_rs2_i;
-
-    // 5 cycles delay
-
+    // The extra bit lets the same signed multiplier represent unsigned inputs.
+    assign lhs = {(funct3_i == F3_MULH || funct3_i == F3_MULHSU) && data_rs1_i[31], data_rs1_i};
+    assign rhs = {funct3_i == F3_MULH && data_rs2_i[31], data_rs2_i};
+    assign product = lhs * rhs;
+    assign result = funct3_i == F3_MUL ? product[31:0] : product[63:32];
 
     bus32_t [EXE_STAGES_MULT-2:0] delay;
 
